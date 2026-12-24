@@ -16,7 +16,7 @@ import {
 import * as THREE from "three";
 import type { DrawingControls } from "@/components/landing/landing-opening";
 import type { StoryView } from "@/components/landing/story-store";
-import { builtTo, tierSettings, wordsSeen, type Tier } from "@/lib/story";
+import { builtScenes, builtTo, tierSettings, wordsSeen, type Tier } from "@/lib/story";
 import { finish } from "./focus";
 import { debugLink, frameStats } from "./frame-stats";
 import { Drawing } from "./strokes";
@@ -63,7 +63,7 @@ export default function Stage(props: StageProps) {
       touchDrawing: false,
       trail: [],
       settled: false,
-      words: [0, 1].map(() => ({ quiet: new THREE.Vector4(2, 2, 3, 3), top: 0 })),
+      words: builtScenes.map(() => ({ quiet: new THREE.Vector4(2, 2, 3, 3), top: 0 })),
       headerBottom: 77,
       behindHeader: "dark",
     }),
@@ -103,15 +103,15 @@ export default function Stage(props: StageProps) {
 
 /** The words of each scene, which appear and leave as the story moves on. */
 function findFades(element: HTMLElement) {
-  const find = (selector: string) => element.querySelector<HTMLElement>(selector);
-  return ([
-    ["mark", find(".opening")],
-    ["line", find('[data-chapter="line"]')],
+  return builtScenes.flatMap((scene) => {
     // The still picture belongs to the first scene only.
-    ["mark", find("[data-still-picture]")],
-  ] as const).flatMap(([scene, found]) =>
-    found ? [{ scene, element: found, last: -1 }] : [],
-  );
+    const selector = scene === "mark" ? ".opening, [data-still-picture]" : `[data-chapter="${scene}"]`;
+    return [...element.querySelectorAll<HTMLElement>(selector)].map((found) => ({
+      scene,
+      element: found,
+      last: -1,
+    }));
+  });
 }
 
 /** Counts the work of the frame just drawn. Development only. */
@@ -298,6 +298,8 @@ function Conductor({
         if (seen === fade.last) continue;
         fade.last = seen;
         fade.element.style.opacity = String(seen);
+        // Links that cannot be seen must not be reached with the Tab key.
+        fade.element.inert = seen === 0;
       }
       publish();
     };
@@ -478,12 +480,15 @@ function Conductor({
         const area = canvas.getBoundingClientRect();
         return [((at.x + 1) / 2) * area.width, ((1 - at.y) / 2) * area.height];
       };
-      Object.assign(window, { __story: { input, held, drawing, frameStats, toScreen, drop: onSlow } });
+      Object.assign(window, { __story: { input, held, drawing, frameStats, toScreen, builtTo, drop: onSlow } });
     }
 
     return () => {
       debugLink.input = null;
-      fades.forEach((fade) => fade.element.style.removeProperty("opacity"));
+      fades.forEach(({ element: faded }) => {
+        faded.style.removeProperty("opacity");
+        faded.inert = false;
+      });
       canvas.removeEventListener("webglcontextlost", lost);
       gsap.ticker.remove(frame);
       gsap.ticker.remove(smooth);

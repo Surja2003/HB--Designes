@@ -38,6 +38,20 @@ export function startingValues() {
     ink: 0,
     /** The warm light fades, until the paper is exactly the page's own colour. */
     plain: 0,
+
+    /** Scene 4. 1 is the bare page, 0 is golden hour. */
+    page: 1,
+    /** The street standing up from the page. */
+    stand: 0,
+    /** Golden hour turning to dusk. */
+    dusk: 0,
+    windows: 0,
+    /** The painting on the hoarding. */
+    paint: 0,
+    /** The lamps, from the first on the left to the last. */
+    lamps: 0,
+    /** The people below stop and look up. */
+    look: 0,
   };
 }
 
@@ -80,6 +94,20 @@ export function buildTimeline(values: StoryValues): gsap.core.Timeline {
     .to(values, { simple: 1, duration: lasts(0.86, 0.96), ease: "sine.inOut" }, then(0.86))
     .to(values, { plain: 1, duration: lasts(0.76, 0.98), ease: "sine.inOut" }, then(0.76))
     .to(values, { ink: 1, duration: lasts(0.885, 0.965), ease: "sine.inOut" }, then(0.885));
+
+  // Scene 4. The street stands up, the camera climbs, then the day ends as the
+  // drawing goes up. The lamps come last, and the people below look up.
+  const [rises, holds] = sceneRanges.outdoor;
+  const street = (share: number) => rises + (holds - rises) * share;
+  const takes = (a: number, b: number) => (holds - rises) * (b - a);
+  timeline
+    .to(values, { page: 0, duration: takes(0.02, 0.24), ease: "sine.in" }, street(0.02))
+    .to(values, { stand: 1, duration: takes(0.03, 0.42) }, street(0.03))
+    .to(values, { dusk: 1, duration: takes(0.44, 0.76), ease: "sine.inOut" }, street(0.44))
+    .to(values, { windows: 1, duration: takes(0.52, 0.8) }, street(0.52))
+    .to(values, { paint: 1, duration: takes(0.5, 0.79) }, street(0.5))
+    .to(values, { lamps: 1, duration: takes(0.8, 0.89) }, street(0.8))
+    .to(values, { look: 1, duration: takes(0.82, 0.9), ease: "sine.inOut" }, street(0.82));
 
   // Pads the timeline to exactly 1, so progress and time are the same thing.
   timeline.set({}, {}, 1);

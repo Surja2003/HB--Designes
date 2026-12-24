@@ -13,18 +13,33 @@ export const sceneRanges = {
   end: [0.9, 1],
 } as const;
 
-/** How far the 3D story is built. The still sections carry on from here. */
-export const builtTo = sceneRanges.line[1];
+export type StoryScene = keyof typeof sceneRanges;
 
-/** Still sections that the 3D takes over, in order. Their words stay in place. */
-export const builtScenes = ["line"] as const;
+/** The scenes in 3D so far, in order. The still sections carry on from here. */
+export const builtScenes = ["mark", "line", "print", "outdoor"] as const satisfies readonly StoryScene[];
+
+/** How far the 3D story is built. */
+export const builtTo = sceneRanges.outdoor[1];
+
+/** When each scene's words are on the screen. */
+const wordsOn: Record<StoryScene, readonly [from: number, to: number]> = {
+  mark: [-1, 0.13],
+  line: [0.166, 0.247],
+  print: [0.276, 0.376],
+  outdoor: [0.482, 2],
+  media: [0.565, 0.655],
+  events: [0.69, 0.775],
+  screen: [0.81, 0.895],
+  end: [0.94, 2],
+};
 
 /**
  * How visible a scene's words are, from 0 to 1. The page fades them by this, and
- * the picture keeps its line clear of them by the same amount.
+ * the picture keeps clear of them by the same amount.
  */
-export function wordsSeen(scene: "mark" | "line", progress: number): number {
-  const seen = scene === "mark" ? (0.13 - progress) * 90 : (progress - 0.166) * 90;
+export function wordsSeen(scene: StoryScene, progress: number): number {
+  const [from, to] = wordsOn[scene];
+  const seen = Math.min((progress - from) * 90, (to - progress) * 90);
   // The last sliver of a fade only shows as a ghost, so it is simply gone.
   if (seen < 0.04) return 0;
   return Math.round(Math.min(1, seen) * 100) / 100;

@@ -48,8 +48,8 @@ export function panelEnvironment(
 }
 
 /**
- * Mixes two of those environments into a third, so reflections can change with
- * the time of day. Each is a cube with several levels of blur, one for each
+ * Mixes two neighbours from a list of those environments into one, so
+ * reflections can change with the time of day. Each is a cube with several levels of blur, one for each
  * roughness, so every side of every level is mixed. It only works when the mix
  * changes.
  */
@@ -61,11 +61,8 @@ export class LightMix {
   private readonly box: THREE.Mesh;
   private last = -1;
 
-  constructor(
-    private readonly from: THREE.WebGLCubeRenderTarget,
-    private readonly to: THREE.WebGLCubeRenderTarget,
-  ) {
-    const { texture, width } = from;
+  constructor(private readonly hours: readonly THREE.WebGLCubeRenderTarget[]) {
+    const { texture, width } = hours[0] as THREE.WebGLCubeRenderTarget;
     this.target = new THREE.WebGLCubeRenderTarget(width, {
       minFilter: THREE.LinearMipmapLinearFilter,
       generateMipmaps: false,
@@ -87,8 +84,8 @@ export class LightMix {
       depthWrite: false,
       toneMapped: false,
       uniforms: {
-        a: { value: from.texture },
-        b: { value: to.texture },
+        a: { value: texture },
+        b: { value: texture },
         k: { value: 0 },
         level: { value: 0 },
       },
@@ -113,6 +110,7 @@ export class LightMix {
     this.camera = new THREE.CubeCamera(0.1, 10, this.target);
   }
 
+  /** 0 is the first hour on the list, 1 the second, and 0.5 halfway between. */
   set(renderer: THREE.WebGLRenderer, exact: number) {
     // Fixed steps, not "close enough to last time": the same moment must look
     // the same whichever way the visitor came to it.
@@ -120,7 +118,10 @@ export class LightMix {
     if (amount === this.last) return;
     this.last = amount;
     const { uniforms } = this.material;
-    if (uniforms.k) uniforms.k.value = amount;
+    const first = Math.min(this.hours.length - 2, Math.floor(amount));
+    if (uniforms.a) uniforms.a.value = this.hours[first]?.texture;
+    if (uniforms.b) uniforms.b.value = this.hours[first + 1]?.texture;
+    if (uniforms.k) uniforms.k.value = amount - first;
     const { target, camera } = this;
     const levels = target.texture.mipmaps?.length ?? 1;
     for (let level = 0; level < levels; level++) {
@@ -135,8 +136,7 @@ export class LightMix {
 
   dispose() {
     this.target.dispose();
-    this.from.dispose();
-    this.to.dispose();
+    this.hours.forEach((hour) => hour.dispose());
     this.material.dispose();
     this.box.geometry.dispose();
   }

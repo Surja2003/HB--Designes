@@ -21,10 +21,25 @@ export class Drawing {
   /** Goes up when old points are removed, so the picture is redrawn in full. */
   generation = 0;
   private total = 0;
+  /** How far the pencil has travelled on the paper. */
+  private length = 0;
   private open = false;
 
   get isEmpty() {
     return this.total < 2;
+  }
+
+  /**
+   * Enough to call a drawing. A mouse that only crossed the page leaves a
+   * stray line, and that should not go up on a hoarding.
+   */
+  get isWorthShowing() {
+    return this.length > 3.2;
+  }
+
+  /** Changes whenever the drawing does. */
+  get version() {
+    return `${this.generation} ${this.total}`;
   }
 
   lift() {
@@ -40,6 +55,7 @@ export class Drawing {
     }
     const last = stroke.at(-1);
     if (last && Math.hypot(last.x - point.x, last.y - point.y) < 0.018) return;
+    if (last) this.length += Math.hypot(last.x - point.x, last.y - point.y);
     stroke.push(point);
     this.total++;
 
@@ -53,6 +69,7 @@ export class Drawing {
   clear() {
     this.strokes.length = 0;
     this.total = 0;
+    this.length = 0;
     this.open = false;
     this.generation++;
   }

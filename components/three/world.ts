@@ -1,10 +1,13 @@
 import * as THREE from "three";
-import type { Tier } from "@/lib/story";
+import type { Tier, TierSettings } from "@/lib/story";
 import { sceneRanges, tierSettings, wordsSeen } from "@/lib/story";
 import { CastShadow, castPoints } from "./cast-shadow";
 import { Pencil, pencilHalfWidth, pencilLength, spinePoint } from "./pencil";
 import { focus as lens } from "./focus";
 import { LinePath, potCentre, ringRadius, type LineState } from "./line-path";
+import { StudioLight } from "./light-rig";
+import type { Scenery, Shoot, Tone } from "./scenery";
+import { StreetSet } from "./street/set";
 import { PaperFlood } from "./paper-flood";
 import { Pot } from "./pot";
 import { potRadius } from "./pot-shape";
@@ -52,7 +55,7 @@ export type Input = {
   /** The headline of each scene, on the canvas. */
   words: WordsBox[];
   /** Written by the picture: what lies behind the page's header just now. */
-  behindHeader: "dark" | "mixed" | "light" | "busy";
+  behindHeader: Tone;
   /** Where the page's header ends, in pixels. The pencil stays below it. */
   headerBottom: number;
   /** Skip the springs and go straight to the resting place. For stills. */
@@ -117,12 +120,15 @@ class Spring {
   }
 }
 
+/** The long lens of the first scenes, in degrees. */
+const deskLens = 19;
+
 /**
  * The whole picture. `update` works everything out from progress, time and the
  * visitor's drawing. It keeps no memory of which scenes came before.
  */
 export class World {
-  readonly camera = new THREE.PerspectiveCamera(19, 1, 1, 220);
+  readonly camera = new THREE.PerspectiveCamera(deskLens, 1, 1, 260);
   readonly drawing: Drawing;
 
   private readonly values = startingValues();
@@ -175,6 +181,15 @@ export class World {
   private lineScale = 1;
   private wipe = 0;
 
+  /** Everything that belongs to scenes 1 and 2 alone. */
+  private readonly desk = new THREE.Group();
+  private readonly sets: readonly Scenery[] = [new StreetSet()];
+  private readonly rig: StudioLight;
+  private settings: TierSettings;
+  /** The last frame belonged to another set. */
+  private away = false;
+  private lastInput!: Input;
+
   private readonly ray = new THREE.Raycaster();
   private readonly page = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private readonly spot = new THREE.Vector3();
@@ -203,6 +218,7 @@ export class World {
   ) {
     this.drawing = drawing;
     const settings = tierSettings[tier];
+    this.settings = settings;
     const dawn = panelEnvironment(renderer, new THREE.Color("#20252B"), [
       // Behind the right shoulder: the cool rim light down the pencil's edge.
       { position: [5.6, -2.4, -8], size: [1.5, 22], colour: "#CFE2FF", power: 1.5, roll: -0.4 },
@@ -222,7 +238,7 @@ export class World {
       { position: [11, -4, 4], size: [2.4, 9], colour: "#FFFFFF", power: 0.9 },
       { position: [0, 0, -9], size: [30, 30], colour: "#F6F1E8", power: 0.72 },
     ]);
-    this.light = new LightMix(dawn, morning);
+    this.light = new LightMix([dawn, morning]);
     this.scene.environment = this.light.target.texture;
     this.scene.background = this.backdrop;
 
@@ -231,7 +247,7 @@ export class World {
     this.sheet = new SlateSheet(this.paper, this.cast, this.flood);
     this.sheet.uniforms.uStrokes.value = this.strokes.target.texture;
     this.sheet.uniforms.uArea.value = this.strokes.area;
-    this.scene.add(this.sheet.mesh);
+    this.desk.add(this.sheet.mesh);
 
     this.pencil = new Pencil(settings);
     this.scene.add(this.pencil.group);
@@ -240,7 +256,8 @@ export class World {
     this.path = new LinePath(this.touchdown());
     this.flood.uniforms.uFrom.value.copy(this.touchdown());
     this.line = new StoryLine(this.path, this.paper, settings.detail);
-    this.scene.add(this.flood.mesh, this.pot.group, this.line.mesh);
+    this.desk.add(this.flood.mesh, this.pot.group, this.line.mesh);
+    this.scene.add(this.desk, ...this.sets.map((set) => set.group));
 
     // The only light that casts a shadow: cool, from the upper left, so the
     // shadow lies beside the pencil and away from the headline.
@@ -251,6 +268,7 @@ export class World {
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.02;
     this.scene.add(this.key, this.key.target);
+    this.rig = new StudioLight(renderer, scene, this.key, this.light, true);
     this.setTier(tier);
   }
 
@@ -266,6 +284,7 @@ export class World {
     // fades the shadow out and stops redrawing it.
     if (!this.started) this.key.castShadow = shadowMap > 0;
     this.shadows = shadowMap > 0;
+    this.rig.shadows = this.shadows;
     if (shadowMap > 0 && shadow.mapSize.x !== shadowMap) {
       shadow.map?.dispose();
       shadow.map = null;
@@ -299,17 +318,16 @@ export class World {
     this.framedFor = key;
     this.size.width = width;
     this.size.height = height;
-    this.shifted = "";
+    this.useDeskLens();
     const aspect = width / height;
     const tall = clamp((1.15 - aspect) / 0.45, 0, 1);
-    this.camera.aspect = aspect;
 
     const roomTop = 104;
     const fit = (index: 0 | 1, wide: number, across: number, high: number) => {
       const frame = this.frames[index];
       const room = Math.max(120, (words[index]?.top ?? height * 0.6) - 6 - roomTop);
       const view = lerp(wide, Math.max(across / aspect, (high * height) / room), tall);
-      frame.distance = view / 2 / Math.tan(degToRad(this.camera.fov) / 2);
+      frame.distance = view / 2 / Math.tan(degToRad(deskLens) / 2);
       frame.right = lerp(index === 0 ? 0.175 : 0.205, index === 0 ? 0.05 : 0, tall);
       frame.above = lerp(0.01, 0.5 - (roomTop + room / 2) / height, tall);
       return view;
@@ -345,6 +363,13 @@ export class World {
       Math.max(4, Math.round((top - bottom) * scale)),
       new THREE.Vector4(left, bottom, far - left, top - bottom),
     );
+  }
+
+  /** The other scenes leave their own lens on the camera. */
+  private useDeskLens() {
+    this.camera.fov = deskLens;
+    this.camera.aspect = this.size.width / this.size.height;
+    this.shifted = "";
   }
 
   /** Slides the picture so the subject clears the headline of the scene. */
@@ -411,6 +436,12 @@ export class World {
    * textures sent to the graphics chip. Nothing then stutters on arrival.
    */
   async prepare() {
+    const shoot = this.shoot(this.lastInput);
+    for (const set of this.sets) {
+      set.update(shoot, 0.9);
+      set.group.visible = true;
+    }
+    this.away = true;
     const { renderer, scene, camera } = this;
     const things = [this.sheet.mesh, this.flood.mesh, this.line.mesh, ...this.pot.group.children];
     const shown = things.map((thing) => thing.visible);
@@ -423,11 +454,30 @@ export class World {
     renderer.setRenderTarget(null);
     corner.dispose();
     things.forEach((thing, i) => (thing.visible = shown[i] ?? true));
+    this.update(this.lastInput, 0);
+  }
+
+  /** Which set the story is on. None means the desk. */
+  private setAt(progress: number): Scenery | null {
+    let found: Scenery | null = null;
+    for (const set of this.sets) if (progress > sceneRanges[set.scene][0]) found = set;
+    return found;
+  }
+
+  private shoot(input: Input): Shoot {
+    const { renderer, camera, rig: light, pencil, drawing, values, size } = this;
+    return {
+      renderer, camera, light, pencil, drawing, values, size, input,
+      fibre: this.paper,
+      settings: this.settings,
+      gaze: this.gaze.value,
+    };
   }
 
   /** `dt` only drives the springs, which settle to the same place every time. */
   update(input: Input, dt: number) {
     const { values } = this;
+    this.lastInput = input;
     this.timeline.time(input.progress);
     const { time, pointer } = input;
 
@@ -437,6 +487,26 @@ export class World {
     this.gazeGoal.set(pointer.x * most * heed, pointer.y * most * 0.7 * heed, 0);
     if (!this.started || input.settled) this.gaze.jump(this.gazeGoal);
     else this.gaze.run(this.gazeGoal, 2.4, dt);
+
+    // One set at a time. The desk has the first two scenes.
+    const set = this.setAt(input.progress);
+    this.desk.visible = set === null;
+    for (const each of this.sets) each.group.visible = each === set;
+    if (set) {
+      const [from, to] = sceneRanges[set.scene];
+      input.trail.length = 0;
+      input.behindHeader = set.update(this.shoot(input), clamp((input.progress - from) / (to - from), 0, 1));
+      this.away = true;
+      return;
+    }
+    if (this.away) {
+      this.away = false;
+      this.useDeskLens();
+      this.pencil.group.visible = true;
+      this.pencil.group.scale.setScalar(1);
+      this.scene.environmentIntensity = 1;
+      this.started = false;
+    }
 
     const [begins, ends] = sceneRanges.line;
     const share = clamp((input.progress - begins) / (ends - begins), 0, 1);
@@ -653,6 +723,14 @@ export class World {
     key.color.set("#EEF2F8").lerp(this.warm, day).lerp(this.noon, values.plain);
     key.intensity = values.key * lerp(2.9, 2.6, day);
     // The pencil shades itself in scene 1. Later the light is too wide for that.
+    const { camera } = key.shadow;
+    if (camera.near !== 6) {
+      camera.near = 6;
+      camera.far = 40;
+      camera.updateProjectionMatrix();
+    }
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
     key.shadow.intensity = this.shadows ? 1 - day : 0;
     key.shadow.autoUpdate = key.shadow.intensity > 0;
     this.cast.from(key.position, key.target.position);
@@ -748,7 +826,9 @@ export class World {
     this.key.dispose();
     this.scene.environment = null;
     this.scene.background = null;
-    this.scene.remove(this.flood.mesh, this.pot.group, this.line.mesh);
-    this.scene.remove(this.sheet.mesh, this.pencil.group, this.key, this.key.target);
+    this.scene.environmentIntensity = 1;
+    this.sets.forEach((set) => set.dispose());
+    this.scene.remove(this.desk, ...this.sets.map((set) => set.group));
+    this.scene.remove(this.pencil.group, this.key, this.key.target);
   }
 }

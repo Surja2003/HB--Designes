@@ -144,6 +144,9 @@ function skin(rings: readonly Ring[], around: number, uvScale: [number, number])
 const lerp = THREE.MathUtils.lerp;
 const span = (count: number) => Array.from({ length: count }, (_, i) => i / (count - 1));
 
+/** On a wall or a table seen from the front, we stand at minus y. */
+const towardsUs = new THREE.Vector3(0, -1, 0);
+
 export class Pencil {
   readonly group = new THREE.Group();
   private readonly bin: { dispose(): void }[] = [];
@@ -289,6 +292,26 @@ export class Pencil {
         sheenColor: new THREE.Color("#ffffff"),
       }),
     );
+  }
+
+  private readonly x = new THREE.Vector3();
+  private readonly y = new THREE.Vector3();
+  private readonly z = new THREE.Vector3();
+  private readonly basis = new THREE.Matrix4();
+
+  /**
+   * Puts the tip somewhere and points the body along `lean`, with its stripes
+   * turned towards `facing`.
+   */
+  aim(tip: THREE.Vector3, lean: THREE.Vector3, scale = 1, facing: THREE.Vector3 = towardsUs) {
+    const { group, x, y, z, basis } = this;
+    y.copy(lean).normalize();
+    z.copy(facing).addScaledVector(y, -y.dot(facing)).normalize();
+    x.crossVectors(y, z);
+    group.quaternion.setFromRotationMatrix(basis.makeBasis(x, y, z));
+    group.position.copy(tip);
+    group.scale.setScalar(scale);
+    group.updateMatrixWorld();
   }
 
   /** Brightness of the lacquer's own fill light. */
