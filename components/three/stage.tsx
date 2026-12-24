@@ -74,7 +74,8 @@ export default function Stage(props: StageProps) {
     <>
       <Canvas
         frameloop="never"
-        dpr={[1, settings.pixelRatio]}
+        // The slowest tier draws fewer pixels than the screen has, and is scaled up.
+        dpr={Math.min(window.devicePixelRatio || 1, settings.pixelRatio)}
         shadows={{ type: THREE.PCFShadowMap }}
         gl={{
           // Fixed at birth, so it must also suit the tiers we may drop to.
@@ -460,11 +461,11 @@ function Conductor({
       // Two seconds of slow frames, and we ask for less. Never for more.
       settling += passed;
       if (settling > 1.5 && passed > 0 && passed < 0.5 && !debug) {
-        const slowest = { high: 1 / 45, medium: 1 / 38, low: 1 / 27 }[tierNow.current];
+        const slowest = { high: 1 / 45, medium: 1 / 38, low: 1 / 27, lowest: Infinity }[tierNow.current];
         slow = passed > slowest * 1.08 ? slow + passed : Math.max(0, slow - passed * 2);
         // Under 25 frames a second is not acceptable for even that long.
         struggling = passed > 1 / 25 ? struggling + passed : Math.max(0, struggling - passed * 2);
-        if (slow > 2 || struggling > 0.5) {
+        if ((slow > 2 || struggling > 0.5) && tierNow.current !== "lowest") {
           // Give the lower tier a moment before judging it.
           slow = 0;
           struggling = 0;

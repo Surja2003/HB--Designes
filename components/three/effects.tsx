@@ -68,7 +68,7 @@ export default function Effects() {
 
   useEffect(() => {
     const made = new EffectComposer(gl, {
-      multisampling: 4,
+      multisampling: 2,
       frameBufferType: HalfFloatType,
     });
     const shade = new N8AOPostPass(scene, camera, 4, 4);
@@ -76,7 +76,7 @@ export default function Effects() {
     shade.configuration.distanceFalloff = 0.6;
     shade.configuration.intensity = 1.8;
     shade.configuration.halfRes = true;
-    shade.setQualityMode("Medium");
+    shade.setQualityMode("Low");
     made.addPass(new RenderPass(scene, camera));
     made.addPass(shade);
     // A shallow lens for the close scenes. It rests, and costs nothing, in the

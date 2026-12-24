@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { debugLink, frameStats } from "@/components/three/frame-stats";
 import { builtTo, type StartingTier } from "@/lib/story";
 
-const tiers = ["high", "medium", "low", "still"] as const;
+const tiers = ["high", "medium", "low", "lowest", "still"] as const;
 
 /**
  * Open the page with ?debug. It is there even when the 3D is not, and says why.

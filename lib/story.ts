@@ -38,7 +38,7 @@ const wordsOn: Record<StoryScene, readonly [from: number, to: number]> = {
   mark: [-1, 0.13],
   line: [0.166, 0.247],
   print: [0.276, 0.376],
-  outdoor: [0.482, 2],
+  outdoor: [0.482, 0.535],
   media: [0.565, 0.655],
   events: [0.69, 0.775],
   screen: [0.81, 0.895],
@@ -60,20 +60,24 @@ export function wordsSeen(scene: StoryScene, progress: number): number {
 /** Length of the whole story, in hundredths of the screen's height. */
 export const storyLength = { wide: 900, phone: 600 } as const;
 
-export type Tier = "high" | "medium" | "low";
+export type Tier = "high" | "medium" | "low" | "lowest";
 export type StartingTier = Tier | "still";
 
 /** What each tier is allowed to spend. */
 export const tierSettings = {
-  high: { pixelRatio: 2, shadowMap: 2048, strokeMap: 2048, texture: 1024, detail: 1 },
-  medium: { pixelRatio: 1.5, shadowMap: 1024, strokeMap: 1536, texture: 1024, detail: 0.7 },
+  high: { pixelRatio: 1.5, shadowMap: 2048, strokeMap: 2048, texture: 1024, detail: 1 },
+  medium: { pixelRatio: 1.25, shadowMap: 1024, strokeMap: 1536, texture: 1024, detail: 0.7 },
   low: { pixelRatio: 1, shadowMap: 0, strokeMap: 1024, texture: 512, detail: 0.45 },
+  /** For the slowest devices: fewer pixels, so the story still moves. */
+  lowest: { pixelRatio: 0.6, shadowMap: 0, strokeMap: 768, texture: 512, detail: 0.35 },
 } as const satisfies Record<Tier, object>;
 
 export type TierSettings = (typeof tierSettings)[Tier];
 
-export const lowerTier: Record<Tier, StartingTier> = {
+export const lowerTier: Record<Tier, Tier> = {
   high: "medium",
   medium: "low",
-  low: "still",
+  low: "lowest",
+  // The story always runs. The slowest tier stays where it is.
+  lowest: "lowest",
 };

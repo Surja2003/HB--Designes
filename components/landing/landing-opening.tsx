@@ -97,13 +97,9 @@ export function LandingOpening({
     if (document.readyState === "complete") start();
     else window.addEventListener("load", start, { once: true });
 
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onCalm = () => calm.matches && fallBack("this device asks for less motion");
-    calm.addEventListener("change", onCalm);
     return () => {
       cancelled = true;
       window.removeEventListener("load", start);
-      calm.removeEventListener("change", onCalm);
       setStoryView(null);
     };
   }, [fallBack]);
@@ -135,11 +131,7 @@ export function LandingOpening({
   const onSlow = useCallback(
     () => {
       setReason("frames were slow for two seconds");
-      setTier((now) => {
-        const next = now === "still" ? now : lowerTier[now];
-        console.info(`HB Designs: frames were slow, so the story drops from ${now} to ${next}.`);
-        return next;
-      });
+      setTier((now) => (now === "still" ? now : lowerTier[now]));
     },
     [],
   );
@@ -256,7 +248,7 @@ export function LandingOpening({
 function startingTier(): Choice {
   if (process.env.NODE_ENV !== "production") {
     const asked = new URLSearchParams(window.location.search).get("tier");
-    if (asked === "high" || asked === "medium" || asked === "low" || asked === "still") {
+    if (asked === "high" || asked === "medium" || asked === "low" || asked === "lowest" || asked === "still") {
       return { tier: asked, reason: "chosen in the address" };
     }
   }
