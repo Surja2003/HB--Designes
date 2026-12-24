@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { castShadowGlsl, type CastShadow } from "./cast-shadow";
+import { tearGlsl, type PaperFlood } from "./paper-flood";
 
 /**
  * The dark sheet behind the pencil. It is slate-coloured paper with ripples
@@ -20,7 +21,7 @@ export class SlateSheet {
     uQuiet: { value: new THREE.Vector4(2, 2, 3, 3) },
   };
 
-  constructor(paper: THREE.Texture, cast: CastShadow) {
+  constructor(paper: THREE.Texture, cast: CastShadow, flood: PaperFlood) {
     this.uniforms.uPaper.value = paper;
     const material = new THREE.MeshStandardMaterial({
       color: "#373C42",
@@ -31,7 +32,12 @@ export class SlateSheet {
     });
 
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms, cast.uniforms);
+      Object.assign(
+        shader.uniforms,
+        this.uniforms,
+        cast.uniforms,
+        { uFrom: flood.uniforms.uFrom, uReach: flood.uniforms.uReach },
+      );
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vSheet;\nvarying vec4 vClip;")
         .replace(
@@ -50,6 +56,7 @@ export class SlateSheet {
           uniform vec4 uQuiet;
           uniform float uTime, uRipple, uGlow, uInk;
           ${castShadowGlsl}
+          ${tearGlsl}
 
           float graphite;
           float ringLight;
@@ -96,7 +103,16 @@ export class SlateSheet {
                       + texture2D(uPaper, vSheet.yx * 2.3 + 0.11).a * 0.38;
           graphite = smoothstep(-0.05, 0.34, laid * 1.02 - (1.0 - tooth) * 1.02) * open * uInk;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.45, 0.49), graphite * (0.62 + 0.3 * laid));
-          diffuseColor.rgb *= 1.0 - castShade(vSheet.xy);`,
+          diffuseColor.rgb *= 1.0 - castShade(vSheet.xy);
+
+          // The lifted edge of the white paper throws its shadow down here.
+          if (uReach > 0.001) {
+            float high = min(0.62, uReach * 0.22);
+            vec2 from = vSheet.xy + uSlant * high * 0.9 - uFrom;
+            float beyond = length(from) - tornEdge(atan(from.y, from.x));
+            float soft = 0.12 + high * 1.1;
+            diffuseColor.rgb *= 1.0 - 0.72 * (1.0 - smoothstep(-soft * 0.6, soft, beyond));
+          }`,
         )
         .replace(
           "#include <roughnessmap_fragment>",

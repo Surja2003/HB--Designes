@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { darkOpeningId } from "@/lib/dark-opening";
 import { builtTo, lowerTier, storyLength, type StartingTier } from "@/lib/story";
 import { pickTier, type Choice } from "./pick-tier";
-import { setStoryActive } from "./story-store";
+import { setStoryView } from "./story-store";
 import { StillBoundary } from "./still-boundary";
 
 const Stage = dynamic(() => import("@/components/three/stage"), { ssr: false });
@@ -33,15 +33,17 @@ export function LandingOpening({
   words,
   picture,
   hint,
+  chapters,
 }: {
   skip: ReactNode;
   words: ReactNode;
   /** The still pencil. */
   picture: ReactNode;
   hint: string;
+  /** The still sections the story takes over, with their own words. */
+  chapters: readonly { id: string; node: ReactNode }[];
 }) {
-  const section = useRef<HTMLElement>(null);
-  const quiet = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLDivElement>(null);
   const controls = useRef<DrawingControls>({ drawing: false, clear: () => {} });
 
   const [tier, setTier] = useState<StartingTier>("still");
@@ -55,7 +57,7 @@ export function LandingOpening({
 
   const fallBack = useCallback((why: string) => {
     setReason(why);
-    setStoryActive(false);
+    setStoryView(null);
     setReady(false);
     setTier("still");
   }, []);
@@ -87,7 +89,7 @@ export function LandingOpening({
       cancelled = true;
       window.removeEventListener("load", start);
       calm.removeEventListener("change", onCalm);
-      setStoryActive(false);
+      setStoryView(null);
     };
   }, [fallBack]);
 
@@ -132,12 +134,10 @@ export function LandingOpening({
   }, [attempt, fallBack]);
 
   return (
-    <section
+    <div
       ref={section}
-      id={darkOpeningId}
-      data-surface="slate"
       data-story={story ? "on" : undefined}
-      className="opening relative"
+      className="story"
       style={
         {
           "--wide": `${storyLength.wide * builtTo}lvh`,
@@ -146,7 +146,7 @@ export function LandingOpening({
         } as React.CSSProperties
       }
     >
-      <div className="opening-stage" aria-hidden="true">
+      <div className="story-stage" aria-hidden="true">
         <div className={story ? "opacity-0" : ""}>{picture}</div>
         {tier !== "still" ? (
           <div
@@ -157,65 +157,73 @@ export function LandingOpening({
                 key={attempt}
                 tier={tier}
                 section={section}
-                quiet={quiet}
                 controls={controls}
                 onReady={onReady}
                 onSlow={onSlow}
                 onLost={onLost}
                 onFail={onFail}
                 onDrawn={setHasDrawn}
-                onScreen={setStoryActive}
+                onView={setStoryView}
               />
             </StillBoundary>
           </div>
         ) : null}
       </div>
 
-      <div className="opening-words wrap">
-        <div
-          // A solid chip over the story, so the pencil can pass beneath it.
-          className={`self-end rounded-cut ${story ? "-mr-3 bg-slate px-3" : ""}`}
-          data-quiet
-        >
-          {skip}
-        </div>
-        {/* Room for the pencil on a phone. Not part of the words, so it can be
-            drawn on. */}
-        <div className="pointer-events-none! pt-[clamp(6rem,100svh-31rem,14rem)] nav:pt-0">
-          <div ref={quiet} data-quiet className="pointer-events-auto w-fit max-w-full">
-            {words}
+      <section id={darkOpeningId} data-surface="slate" className="opening">
+        <div className="opening-words wrap">
+          {/* Room for the pencil on a phone. Not part of the words, so it can
+              be drawn on. */}
+          <div className="pointer-events-none! pt-[calc(clamp(6rem,100svh-31rem,14rem)+5rem)] nav:pt-0">
+            <div data-quiet data-headline className="pointer-events-auto w-fit max-w-full">
+              {words}
+            </div>
           </div>
+        </div>
+
+        {story ? (
+          <div className="opening-controls wrap">
+            <div data-quiet className="flex w-full items-center gap-x-4 nav:w-auto">
+              <Button
+                look={drawing ? "primary" : "secondary"}
+                aria-pressed={drawing}
+                onClick={toggleDrawing}
+                className="flex-none px-4! nav:hidden pointer-fine:hidden"
+              >
+                {drawing ? "Done drawing" : "Draw your mark"}
+              </Button>
+              <p className="small min-w-0 flex-1 text-fg-soft nav:flex-none">{hint}</p>
+              {hasDrawn ? (
+                <button
+                  type="button"
+                  onClick={() => controls.current.clear()}
+                  className="min-h-11 flex-none font-semibold underline decoration-pencil-yellow decoration-2 underline-offset-4"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      {chapters.map((chapter) => (
+        <div key={chapter.id} className="chapter" data-chapter={chapter.id}>
+          {chapter.node}
+        </div>
+      ))}
+
+      <div className="story-skip wrap" data-surface="slate">
+        {/* A solid chip over the story, so the pencil can pass beneath it. */}
+        <div data-quiet className={`rounded-cut ${story ? "-mr-3 bg-slate px-3" : ""}`}>
+          {skip}
         </div>
       </div>
 
-      {story ? (
-        <div className="opening-controls wrap">
-          <div data-quiet className="flex w-full items-center gap-x-4 nav:w-auto">
-            <Button
-              look={drawing ? "primary" : "secondary"}
-              aria-pressed={drawing}
-              onClick={toggleDrawing}
-              className="flex-none px-4! nav:hidden pointer-fine:hidden"
-            >
-              {drawing ? "Done drawing" : "Draw your mark"}
-            </Button>
-            <p className="small min-w-0 flex-1 text-fg-soft nav:flex-none">{hint}</p>
-            {hasDrawn ? (
-              <button
-                type="button"
-                onClick={() => controls.current.clear()}
-                className="min-h-11 flex-none font-semibold underline decoration-pencil-yellow decoration-2 underline-offset-4"
-              >
-                Clear
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
       {debug && DebugPanel ? (
         <DebugPanel tier={tier} reason={reason} running={story} section={section} />
       ) : null}
-    </section>
+    </div>
   );
 }
 

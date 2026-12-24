@@ -1,13 +1,20 @@
 import * as THREE from "three";
 import type { Tier } from "@/lib/story";
-import { tierSettings } from "@/lib/story";
+import { sceneRanges, tierSettings, wordsSeen } from "@/lib/story";
 import { CastShadow, castPoints } from "./cast-shadow";
 import { Pencil, pencilHalfWidth, pencilLength, spinePoint } from "./pencil";
+import { focus as lens } from "./focus";
+import { LinePath, potCentre, ringRadius, type LineState } from "./line-path";
+import { PaperFlood } from "./paper-flood";
+import { Pot } from "./pot";
+import { potRadius } from "./pot-shape";
 import { SlateSheet } from "./slate-sheet";
+import { StoryLine } from "./story-line";
 import { Drawing, StrokeTexture } from "./strokes";
-import { panelEnvironment } from "./studio-light";
+import { LightMix, panelEnvironment } from "./studio-light";
 import { paperTexture } from "./textures";
 import { buildTimeline, startingValues } from "./timeline";
+import { follow, type Track } from "./track";
 
 export type TrailPoint = {
   x: number;
@@ -18,6 +25,13 @@ export type TrailPoint = {
   weight: number;
   /** The first point of a new stroke. */
   starts: boolean;
+};
+
+export type WordsBox = {
+  /** Left, bottom, right and top, from -1 to 1. Nothing may pass behind it. */
+  quiet: THREE.Vector4;
+  /** How far down the canvas it starts, in pixels. */
+  top: number;
 };
 
 /** What the page tells the picture on each frame. */
@@ -35,18 +49,46 @@ export type Input = {
    * pencil, so it is exact and unbroken however slow the frames are.
    */
   trail: TrailPoint[];
-  /** The headline's box on the canvas, from -1 to 1: left, bottom, right, top. */
-  quiet: THREE.Vector4;
-  /** How far down the canvas the headline starts, in pixels. */
-  wordsTop: number;
+  /** The headline of each scene, on the canvas. */
+  words: WordsBox[];
+  /** Written by the picture: what lies behind the page's header just now. */
+  behindHeader: "dark" | "mixed" | "light" | "busy";
   /** Where the page's header ends, in pixels. The pencil stays below it. */
   headerBottom: number;
   /** Skip the springs and go straight to the resting place. For stills. */
   settled: boolean;
 };
 
+type Frame = { distance: number; right: number; above: number };
+
 const up = new THREE.Vector3(0, 1, 0);
-const { clamp, lerp } = THREE.MathUtils;
+const { clamp, lerp, smoothstep, degToRad } = THREE.MathUtils;
+
+/** How far the white paper reaches when it has covered everything in view. */
+const floodReach = 95;
+const wheelHeight = 0.22;
+
+/**
+ * Scene 2's camera, along the share of the scene. It drops to the paper, runs
+ * beside the pencil's tip, and pulls back to take in the pot. What it looks at
+ * is a second set of tracks, so it can lead and lag like a real operator.
+ */
+const camera2 = {
+  /** Degrees above the paper. 90 looks straight down on it. */
+  height: [[0, 90], [0.09, 82], [0.32, 34], [0.5, 23], [0.74, 13.5], [1, 14]],
+  /** Distance, from 0 (as scene 1 ends) to 1 (all of the pot), and beyond. */
+  back: [[0, 0], [0.1, 0.08], [0.32, 1.25], [0.46, 1.28], [0.72, 1.02], [1, 1]],
+  /** Degrees round to the side. */
+  side: [[0, 0], [0.3, -9], [0.56, 5], [0.86, 0], [1, 0]],
+  /** How closely the camera watches the tip. */
+  tip: [[0.03, 0], [0.2, 0.9], [0.4, 0.85], [0.58, 0]],
+  /** Turning towards the pot. */
+  pot: [[0.28, 0], [0.56, 1]],
+  /** Strength of the shallow focus, on the High tier. */
+  blur: [[0.18, 0], [0.32, 2.6], [0.56, 2.2], [0.78, 1.1], [1, 1]],
+  /** How high on the pot it looks. */
+  lift: [[0.3, 0.3], [0.52, 0.55], [0.76, 1.66], [1, 1.66]],
+} satisfies Record<string, Track>;
 
 /** A value on a critically damped spring: quick to arrive, never overshoots. */
 class Spring {
@@ -80,7 +122,7 @@ class Spring {
  * visitor's drawing. It keeps no memory of which scenes came before.
  */
 export class World {
-  readonly camera = new THREE.PerspectiveCamera(19, 1, 1, 120);
+  readonly camera = new THREE.PerspectiveCamera(19, 1, 1, 220);
   readonly drawing: Drawing;
 
   private readonly values = startingValues();
@@ -89,7 +131,18 @@ export class World {
   private readonly sheet: SlateSheet;
   private readonly paper: THREE.Texture;
   private readonly strokes = new StrokeTexture();
-  private readonly environment: THREE.WebGLRenderTarget;
+  private readonly light: LightMix;
+  private readonly flood: PaperFlood;
+  private readonly pot: Pot;
+  private readonly path: LinePath;
+  private readonly line: StoryLine;
+  private readonly lineState: LineState = {
+    drawn: 0, top: 0, done: 0, simple: 0, flat: 0, wheel: 0,
+  };
+  private readonly dark = new THREE.Color("#24282D");
+  private readonly pale = new THREE.Color("#F6F3EC");
+  private readonly backdrop = new THREE.Color();
+  private readonly warm = new THREE.Color("#FFF5E8");
   private readonly cast = new CastShadow();
   private readonly key = new THREE.SpotLight("#EEF2F8", 1, 0, 0.72, 1, 0);
 
@@ -97,16 +150,26 @@ export class World {
   private readonly lean = new Spring();
   private readonly gaze = new Spring();
   private framedFor = "";
-  private distance = 30;
+  /** How each scene is framed: camera distance, and where its subject sits. */
+  private readonly frames: readonly [Frame, Frame] = [
+    { distance: 30, right: 0, above: 0 },
+    { distance: 20, right: 0, above: 0 },
+  ];
+  private readonly size = { width: 1, height: 1 };
+  private shifted = "";
   private started = false;
+  private shadows = true;
+  /** The pencil could not get out of the header's way. */
+  private crowded = false;
   private hasDrawnHere = false;
   private readonly lastMark = new THREE.Vector2();
   private lastAt = 0;
   private pace = 0;
-  private canvasHeight = 1;
   /** Where the pencil swings to when it has to duck under the header. */
-  private readonly aside = new THREE.Vector3(0.78, -0.5, 0.38).normalize();
+  private readonly aside = new THREE.Vector3();
+  private readonly low = new THREE.Vector3(0.6, -0.79, 0.1);
   private readonly trial = new THREE.Vector3();
+  private readonly swing = new THREE.Vector3();
   /** Keeps a line equally thick on screen when the view is wider. */
   private lineScale = 1;
   private wipe = 0;
@@ -123,6 +186,12 @@ export class World {
   private readonly basis = new THREE.Matrix4();
   private readonly turn = new THREE.Quaternion();
   private readonly middle = new THREE.Vector3();
+  private readonly focus = new THREE.Vector3();
+  /** Where the end of the line is, and which way its surface faces. */
+  private readonly penPoint = new THREE.Vector3();
+  private readonly penOut = new THREE.Vector3();
+  private readonly ahead = new THREE.Vector3();
+  private readonly keyFrom = new THREE.Vector3();
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -133,7 +202,7 @@ export class World {
   ) {
     this.drawing = drawing;
     const settings = tierSettings[tier];
-    this.environment = panelEnvironment(renderer, "#20252B", [
+    const dawn = panelEnvironment(renderer, new THREE.Color("#20252B"), [
       // Behind the right shoulder: the cool rim light down the pencil's edge.
       { position: [5.6, -2.4, -8], size: [1.5, 22], colour: "#CFE2FF", power: 1.5, roll: -0.4 },
       // A narrow strip beside it. It draws one thin line along the lacquer.
@@ -145,17 +214,32 @@ export class World {
       // A small warm card low down, for the wood.
       { position: [-7, -7, 6], size: [5, 5], colour: "#F0C592", power: 1.3 },
     ]);
-    this.scene.environment = this.environment.texture;
-    this.scene.background = new THREE.Color("#24282D");
+    // First light: a pale room, a warm window low on the left, cool sky above.
+    const morning = panelEnvironment(renderer, new THREE.Color(0.68, 0.685, 0.7), [
+      { position: [-11, -5, 5], size: [9, 9], colour: "#FFE3BF", power: 2.3 },
+      { position: [3, 3, 12], size: [16, 14], colour: "#E9F0FA", power: 1.15 },
+      { position: [11, -4, 4], size: [2.4, 9], colour: "#FFFFFF", power: 0.9 },
+      { position: [0, 0, -9], size: [30, 30], colour: "#F6F1E8", power: 0.72 },
+    ]);
+    this.light = new LightMix(dawn, morning);
+    this.scene.environment = this.light.target.texture;
+    this.scene.background = this.backdrop;
 
     this.paper = paperTexture(settings.texture);
-    this.sheet = new SlateSheet(this.paper, this.cast);
+    this.flood = new PaperFlood(this.paper, this.cast, settings.detail);
+    this.sheet = new SlateSheet(this.paper, this.cast, this.flood);
     this.sheet.uniforms.uStrokes.value = this.strokes.target.texture;
     this.sheet.uniforms.uArea.value = this.strokes.area;
     this.scene.add(this.sheet.mesh);
 
     this.pencil = new Pencil(settings);
     this.scene.add(this.pencil.group);
+
+    this.pot = new Pot(this.paper, this.cast, settings.detail);
+    this.path = new LinePath(this.touchdown());
+    this.flood.uniforms.uFrom.value.copy(this.touchdown());
+    this.line = new StoryLine(this.path, this.paper, settings.detail);
+    this.scene.add(this.flood.mesh, this.pot.group, this.line.mesh);
 
     // The only light that casts a shadow: cool, from the upper left, so the
     // shadow lies beside the pencil and away from the headline.
@@ -176,7 +260,11 @@ export class World {
     const { shadowMap, strokeMap } = tierSettings[tier];
     this.strokeSize = strokeMap;
     const { shadow } = this.key;
-    this.key.castShadow = shadowMap > 0;
+    // Whether the light casts at all is settled at the start. Changing it later
+    // would rebuild every shader and freeze the page, so a drop to Low only
+    // fades the shadow out and stops redrawing it.
+    if (!this.started) this.key.castShadow = shadowMap > 0;
+    this.shadows = shadowMap > 0;
     if (shadowMap > 0 && shadow.mapSize.x !== shadowMap) {
       shadow.map?.dispose();
       shadow.map = null;
@@ -185,28 +273,58 @@ export class World {
     }
   }
 
-  /** Frames the pencil: to the right on wide screens, in the top half on tall. */
-  resize(width: number, height: number, wordsTop: number) {
-    const key = `${width} ${height} ${Math.round(wordsTop)} ${this.strokeSize}`;
+  /** Where scene 1 leaves the tip, and so where the paper and the line begin. */
+  private touchdown(): THREE.Vector2 {
+    this.restingLean(1, this.leanGoal);
+    this.orient(this.leanGoal);
+    spinePoint(pencilLength * 0.52, this.middle).applyQuaternion(this.turn);
+    return new THREE.Vector2(-this.middle.x, -this.middle.y);
+  }
+
+  private restingLean(ready: number, target: THREE.Vector3) {
+    return target
+      .set(lerp(0.38, 0.32, ready), lerp(0.87, 0.78, ready), lerp(0.24, 0.46, ready))
+      .normalize();
+  }
+
+  /**
+   * Frames each scene: its subject to the right on wide screens, and in the top
+   * half on tall ones, in whatever room the headline leaves.
+   */
+  resize(width: number, height: number, words: readonly WordsBox[]) {
+    const tops = words.map(({ top }) => Math.round(top));
+    const key = `${width} ${height} ${tops.join(" ")} ${this.strokeSize}`;
     if (key === this.framedFor || width === 0 || height === 0) return;
     this.framedFor = key;
-    this.canvasHeight = height;
+    this.size.width = width;
+    this.size.height = height;
+    this.shifted = "";
     const aspect = width / height;
     const tall = clamp((1.15 - aspect) / 0.45, 0, 1);
-    // On a phone the pencil gets whatever is left between the links at the top
-    // and the headline, so a short screen shows it smaller, not cut off.
-    const roomTop = 146;
-    const room = Math.max(120, wordsTop - 6 - roomTop);
-    const viewHeight = lerp(10.8, Math.max(8 / aspect, (7.5 * height) / room), tall);
     this.camera.aspect = aspect;
-    this.lineScale = clamp((viewHeight / height) * 74, 0.8, 1.7);
-    this.distance = viewHeight / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
-    const right = lerp(0.175, 0.05, tall);
-    const above = lerp(0.01, 0.5 - (roomTop + room / 2) / height, tall);
-    this.camera.setViewOffset(width, height, -right * width, above * height, width, height);
+
+    const roomTop = 146;
+    const fit = (index: 0 | 1, wide: number, across: number, high: number) => {
+      const frame = this.frames[index];
+      const room = Math.max(120, (words[index]?.top ?? height * 0.6) - 6 - roomTop);
+      const view = lerp(wide, Math.max(across / aspect, (high * height) / room), tall);
+      frame.distance = view / 2 / Math.tan(degToRad(this.camera.fov) / 2);
+      frame.right = lerp(index === 0 ? 0.175 : 0.205, index === 0 ? 0.05 : 0, tall);
+      frame.above = lerp(0.01, 0.5 - (roomTop + room / 2) / height, tall);
+      return view;
+    };
+    const view = fit(0, 10.8, 8, 7.5);
+    // On a short screen the pot steps back, so the pencil at its lip stays
+    // below the page's header.
+    fit(1, Math.max(6.1, 2.55 / Math.max(0.2, 0.49 - 87 / height)), 4.5, 4.7);
+    this.lineScale = clamp((view / height) * 74, 0.8, 1.7);
 
     // Work out how much of the sheet can be seen, and give the drawing that.
-    this.placeCamera(1, 0, 0);
+    this.shiftView(0);
+    this.camera.position.set(0, 0, this.frames[0].distance);
+    this.camera.up.copy(up);
+    this.camera.lookAt(0, 0, 0.6);
+    this.camera.updateMatrixWorld();
     let left = Infinity;
     let bottom = Infinity;
     let far = -Infinity;
@@ -218,10 +336,9 @@ export class World {
       bottom = Math.min(bottom, this.spot.y);
       top = Math.max(top, this.spot.y);
     }
-    const scale = Math.min(
-      (this.renderer.getPixelRatio() * Math.max(width, height)),
-      this.strokeSize,
-    ) / Math.max(far - left, top - bottom);
+    const scale =
+      Math.min(this.renderer.getPixelRatio() * Math.max(width, height), this.strokeSize) /
+      Math.max(far - left, top - bottom);
     this.strokes.resize(
       Math.max(4, Math.round((far - left) * scale)),
       Math.max(4, Math.round((top - bottom) * scale)),
@@ -229,11 +346,52 @@ export class World {
     );
   }
 
-  private placeCamera(dolly: number, gazeX: number, gazeY: number) {
-    const d = this.distance * dolly;
-    this.camera.position.set(Math.sin(gazeX) * d, Math.sin(gazeY) * d, Math.cos(gazeX) * Math.cos(gazeY) * d);
-    this.camera.up.copy(up);
-    this.camera.lookAt(0, 0, 0.6);
+  /** Slides the picture so the subject clears the headline of the scene. */
+  private shiftView(framing: number) {
+    const [a, b] = this.frames;
+    const { width, height } = this.size;
+    const key = framing.toFixed(4);
+    if (key === this.shifted) return;
+    this.shifted = key;
+    this.camera.setViewOffset(
+      width,
+      height,
+      -lerp(a.right, b.right, framing) * width,
+      lerp(a.above, b.above, framing) * height,
+      width,
+      height,
+    );
+  }
+
+  private placeCamera(share: number, dolly: number, gaze: THREE.Vector3) {
+    const [near, far] = this.frames;
+    const start = near.distance * dolly - 0.6;
+    const back = follow(camera2.back, share);
+    // Beyond 1 it comes closer again, to run beside the tip.
+    const distance = back <= 1 ? lerp(start, far.distance, back) : far.distance * (2 - back);
+    const high = degToRad(follow(camera2.height, share)) + gaze.y;
+    const side = degToRad(follow(camera2.side, share));
+    const toTip = follow(camera2.tip, share);
+    const toPot = follow(camera2.pot, share);
+
+    this.focus.set(0, 0, 0.6 * (1 - smoothstep(share, 0, 0.3)));
+    this.spot.set(potCentre.x, potCentre.y, follow(camera2.lift, share));
+    this.focus.lerp(this.spot, toPot).lerp(this.penPoint, toTip);
+
+    this.spot.set(
+      Math.sin(side) * Math.cos(high) + Math.sin(gaze.x),
+      -Math.cos(side) * Math.cos(high),
+      Math.sin(high),
+    );
+    this.camera.position.copy(this.focus).addScaledVector(this.spot.normalize(), distance);
+    // Up on the screen is the way the camera itself would climb. This keeps the
+    // picture level all the way from looking down to looking across.
+    this.camera.up.set(
+      -Math.sin(side) * Math.sin(high),
+      Math.cos(side) * Math.sin(high),
+      Math.cos(high),
+    );
+    this.camera.lookAt(this.focus);
     this.camera.updateMatrixWorld();
   }
 
@@ -247,6 +405,25 @@ export class World {
     if (!this.drawing.isEmpty) this.wipe = 1;
   }
 
+  /**
+   * Gets every scene ready before the first is shown: shaders built, shapes and
+   * textures sent to the graphics chip. Nothing then stutters on arrival.
+   */
+  async prepare() {
+    const { renderer, scene, camera } = this;
+    const things = [this.sheet.mesh, this.flood.mesh, this.line.mesh, ...this.pot.group.children];
+    const shown = things.map((thing) => thing.visible);
+    things.forEach((thing) => (thing.visible = true));
+    await renderer.compileAsync(scene, camera);
+    // Draw it all once into a corner nobody sees.
+    const corner = new THREE.WebGLRenderTarget(16, 16);
+    renderer.setRenderTarget(corner);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    corner.dispose();
+    things.forEach((thing, i) => (thing.visible = shown[i] ?? true));
+  }
+
   /** `dt` only drives the springs, which settle to the same place every time. */
   update(input: Input, dt: number) {
     const { values } = this;
@@ -255,11 +432,16 @@ export class World {
 
     // Heavily smoothed parallax, up to 1.5 degrees. None on touch.
     const most = (1.5 * Math.PI) / 180;
-    const follow = pointer.inside && !input.touch ? 1 : 0;
-    this.gazeGoal.set(pointer.x * most * follow, pointer.y * most * 0.7 * follow, 0);
+    const heed = pointer.inside && !input.touch ? 1 : 0;
+    this.gazeGoal.set(pointer.x * most * heed, pointer.y * most * 0.7 * heed, 0);
     if (!this.started || input.settled) this.gaze.jump(this.gazeGoal);
     else this.gaze.run(this.gazeGoal, 2.4, dt);
-    this.placeCamera(values.dolly, this.gaze.value.x, this.gaze.value.y);
+
+    const [begins, ends] = sceneRanges.line;
+    const share = clamp((input.progress - begins) / (ends - begins), 0, 1);
+    this.drawLine();
+    this.shiftView(values.framing);
+    this.placeCamera(share, values.dolly, this.gaze.value);
 
     this.record(input);
 
@@ -267,16 +449,13 @@ export class World {
     const breathe = values.sway;
     const swing = Math.sin(time * 0.55) * 0.035 * breathe;
     const nod = Math.sin(time * 0.41 + 1.3) * 0.02 * breathe;
-    const lookX = pointer.x * 0.16 * follow * breathe;
-    const lookY = pointer.y * 0.12 * follow * breathe;
-    const { ready } = values;
-    this.leanGoal
-      .set(
-        lerp(0.38, 0.32, ready) + swing + lookX,
-        lerp(0.87, 0.78, ready) + nod * 0.4 + lookY,
-        lerp(0.24, 0.46, ready) + nod,
-      )
-      .normalize();
+    const lookX = pointer.x * 0.16 * heed * breathe;
+    const lookY = pointer.y * 0.12 * heed * breathe;
+    this.restingLean(values.ready, this.leanGoal);
+    this.leanGoal.x += swing + lookX;
+    this.leanGoal.y += nod * 0.4 + lookY;
+    this.leanGoal.z += nod;
+    this.leanGoal.normalize();
     spinePoint(pencilLength * 0.52, this.middle);
     this.orient(this.leanGoal);
     this.tipGoal.copy(this.middle).applyQuaternion(this.turn).negate();
@@ -318,6 +497,8 @@ export class World {
       this.lean.run(this.leanGoal, drawing ? 10 : 4.6, dt);
       if (this.tip.value.z < 0) this.tip.value.z = 0;
     }
+    // From touchdown on, the tip is exactly at the end of the line. No spring.
+    if (values.onLine > 0) this.holdToLine(share, values.onLine);
     // Again for where it really is, because the spring may still be on its way.
     this.keepBelowHeader(this.tip.value, this.lean.value, input);
 
@@ -333,14 +514,23 @@ export class World {
       spinePoint(s, this.spot).applyMatrix4(group.matrixWorld);
       this.cast.set(0, i, this.spot, pencilHalfWidth(s));
     }
-    this.cast.from(this.key.position, this.key.target.position);
+    this.castPot();
+    this.setLight();
+
+    lens.blur = follow(camera2.blur, share);
+    lens.depth = lerp(5, 9, follow(camera2.pot, share));
+    lens.point.copy(this.penPoint);
+    lens.corners = lerp(0.3, 0.08, values.day);
 
     const { uniforms } = this.sheet;
     uniforms.uTime.value = time;
     uniforms.uRipple.value = values.ripple;
     uniforms.uGlow.value = values.glow;
-    uniforms.uQuiet.value.copy(input.quiet);
-    this.key.intensity = values.key * 2.9;
+    const [first, second] = input.words;
+    if (first) uniforms.uQuiet.value.copy(first.quiet);
+    if (second) this.line.uniforms.uQuiet.value.copy(second.quiet);
+    this.line.uniforms.uWords.value = wordsSeen("line", input.progress);
+    input.behindHeader = this.behindHeader(input);
 
     if (this.wipe > 0) {
       this.wipe = Math.max(0, this.wipe - dt * 3.2);
@@ -351,6 +541,122 @@ export class World {
       }
     }
     this.strokes.update(this.renderer, this.drawing);
+    const { ink } = values;
+    this.line.uniforms.uClean.value = ink;
+        this.line.update(this.lineState, this.camera, 0.036 * Math.min(1.5, this.lineScale));
+  }
+
+  /** Has the white paper reached the page's header, or covered all of it? */
+  private behindHeader(input: Input): Input["behindHeader"] {
+    const reach = this.flood.uniforms.uReach.value;
+    if (reach <= 0) return "dark";
+    if (reach > floodReach * 0.9) return this.crowded ? "busy" : "light";
+    const { uFrom } = this.flood.uniforms;
+    const line = 1 - (input.headerBottom / this.size.height) * 2;
+    let touched = 0;
+    let covered = 0;
+    let looked = 0;
+    for (const x of [-1, -0.6, -0.2, 0.2, 0.6, 1]) {
+      for (const y of [line, 1]) {
+        looked++;
+        if (!this.onPage(x, y, this.spot)) continue;
+        const away = Math.hypot(this.spot.x - uFrom.value.x, this.spot.y - uFrom.value.y);
+        // The edge wanders by about a tenth either way.
+        if (away < reach * 1.12) touched++;
+        if (away < reach * 0.88) covered++;
+      }
+    }
+    return covered === looked ? "light" : touched > 0 ? "mixed" : "dark";
+  }
+
+  /** Works out the line, the wheel and the pot for this moment. */
+  private drawLine() {
+    const { values, lineState: state, path } = this;
+    state.drawn = values.draw > 0 ? path.paced(values.draw) : 0;
+    state.top = path.wallTop(state.drawn);
+    state.done = values.done;
+    state.flat = values.flat;
+    state.simple = values.simple;
+    // The disc lifts off the paper once its ring is complete, and sinks back as
+    // the pot becomes a symbol.
+    state.wheel = wheelHeight * smoothstep(state.drawn, 0.43, 0.52) * (1 - 0.8 * values.flat);
+    path.at(state.drawn, state, this.penPoint, this.penOut);
+
+    const { uniforms } = this.pot;
+    uniforms.uTop.value = state.top;
+    uniforms.uDone.value = state.done;
+    uniforms.uFlat.value = state.flat;
+    uniforms.uSimple.value = state.simple;
+    uniforms.uInk.value = values.ink;
+    uniforms.uTurn.value = path.turned(state.drawn);
+    this.pot.update(state.wheel);
+
+    // It doubles and doubles again, so it always stays ahead of the pencil.
+    const reach = (floodReach * (Math.exp(4.6 * values.flood) - 1)) / (Math.exp(4.6) - 1);
+    this.flood.uniforms.uReach.value = reach;
+    this.flood.mesh.visible = reach > 0.02;
+    this.sheet.mesh.visible = reach < floodReach * 0.98;
+  }
+
+  /** Puts the tip on the line and leans the pencil the way it is travelling. */
+  private holdToLine(share: number, amount: number) {
+    const { path, lineState: state } = this;
+    const settle = smoothstep(share, 0, 0.2);
+    const wall = smoothstep(state.drawn, 0.5, 0.66);
+    this.restingLean(1, this.trial);
+    this.trial.lerp(this.spot.set(0.72, -0.14, 0.62), settle).lerp(this.spot.set(0.9, -0.3, 0.32), wall);
+    if (state.drawn > 0 && state.drawn < 0.46) {
+      path.at(Math.min(1, state.drawn + 0.006), state, this.ahead, this.spot);
+      this.ahead.sub(this.penPoint).setZ(0);
+      if (this.ahead.lengthSq() > 1e-8) {
+        this.trial.addScaledVector(this.ahead.normalize(), 0.13 * settle);
+      }
+    }
+    this.trial.normalize();
+    this.tip.value.lerp(this.penPoint, amount);
+    this.lean.value.lerp(this.trial, amount).normalize();
+    if (amount === 1) {
+      // Keep the springs here, so scrolling back up starts from the right place.
+      this.tip.jump(this.tip.value);
+      this.lean.jump(this.lean.value);
+    }
+  }
+
+  /** The pot and its wheel, as a chain of circles for their shadow. */
+  private castPot() {
+    const { lineState: state } = this;
+    const half = lerp(1, 0.3, state.flat);
+    for (let i = 0; i < castPoints; i++) {
+      if (i === 0) {
+        this.spot.set(potCentre.x, potCentre.y, state.wheel);
+        this.cast.set(1, i, this.spot, state.wheel > 0.005 ? ringRadius + 0.05 : 0);
+        continue;
+      }
+      const z = (state.top * (i - 1)) / (castPoints - 2);
+      this.spot.set(potCentre.x, potCentre.y, state.wheel + z);
+      this.cast.set(1, i, this.spot, state.top > 0.02 ? potRadius(z, state) * half : 0);
+    }
+  }
+
+  /** Everything the hour changes: one key light, its colour, the room, the sky. */
+  private setLight() {
+    const { values, key } = this;
+    const { day } = values;
+    key.target.position.set(0.4, 0.1, 0).lerp(this.focus.setZ(0), day);
+    this.keyFrom.set(-9, 7.3, 13).lerp(this.spot.set(-10, -4.2, 6.2), day).normalize();
+    key.position.copy(key.target.position).addScaledVector(this.keyFrom, lerp(17.5, 110, day));
+    key.penumbra = lerp(1, 0.4, day);
+    key.angle = lerp(0.72, 1.02, day);
+    key.color.set("#EEF2F8").lerp(this.warm, day);
+    key.intensity = values.key * lerp(2.9, 2.6, day);
+    // The pencil shades itself in scene 1. Later the light is too wide for that.
+    key.shadow.intensity = this.shadows ? 1 - day : 0;
+    key.shadow.autoUpdate = key.shadow.intensity > 0;
+    this.cast.from(key.position, key.target.position);
+    this.cast.uniforms.uShade.value = lerp(0.52, 0.46, day);
+    this.cast.uniforms.uSoft.value = lerp(0.24, 0.17, day);
+    this.light.set(this.renderer, day);
+    this.backdrop.copy(this.dark).lerp(this.pale, day);
   }
 
   /** Turns the hand's path into graphite, point for point. */
@@ -389,20 +695,22 @@ export class World {
    * would cross the page's header. The menu must always be readable.
    */
   private keepBelowHeader(tip: THREE.Vector3, lean: THREE.Vector3, input: Input) {
-    const { canvasHeight } = this;
-    const line = 1 - ((input.headerBottom + 6) / canvasHeight) * 2;
+    this.aside.set(0.78, -0.5, 0.38).lerp(this.low, this.values.day).normalize();
+    const line = 1 - ((input.headerBottom + 10) / this.size.height) * 2;
     const clear = (share: number) => {
-      this.trial.copy(lean).normalize().lerp(this.aside, share).normalize();
-      this.orient(this.trial);
-      for (let i = 1; i <= 4; i++) {
-        const s = (pencilLength * i) / 4;
+      this.swing.copy(lean).normalize().lerp(this.aside, share).normalize();
+      this.orient(this.swing);
+      for (let i = 1; i <= 14; i++) {
+        const s = (pencilLength * i) / 14;
         spinePoint(s, this.spot).applyQuaternion(this.turn).add(tip);
-        this.spot.y += pencilHalfWidth(s) * 1.05;
-        this.spot.project(this.camera);
-        if (this.spot.y > line && Math.abs(this.spot.x) < 1.08) return false;
+        // The upper edge of the pencil, as the camera sees it.
+        this.spot.addScaledVector(this.camera.up, pencilHalfWidth(s) * 1.22).project(this.camera);
+        // Its body is wide up close, so count it a little beyond the edge too.
+        if (this.spot.y > line && Math.abs(this.spot.x) < 1.45) return false;
       }
       return true;
     };
+    this.crowded = false;
     if (clear(0)) return;
     let low = 0;
     let high = 1;
@@ -412,6 +720,7 @@ export class World {
       else low = middle;
     }
     lean.normalize().lerp(this.aside, high).normalize();
+    this.crowded = !clear(high);
   }
 
   /** Points the pencil along `lean`, with its stripes facing the camera. */
@@ -429,10 +738,14 @@ export class World {
     this.sheet.dispose();
     this.paper.dispose();
     this.strokes.dispose();
-    this.environment.dispose();
+    this.light.dispose();
+    this.flood.dispose();
+    this.pot.dispose();
+    this.line.dispose();
     this.key.dispose();
     this.scene.environment = null;
     this.scene.background = null;
+    this.scene.remove(this.flood.mesh, this.pot.group, this.line.mesh);
     this.scene.remove(this.sheet.mesh, this.pencil.group, this.key, this.key.target);
   }
 }

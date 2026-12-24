@@ -8,6 +8,7 @@ import { LandingOpening } from "@/components/landing/landing-opening";
 import { TextLink } from "@/components/ui/text-link";
 import { drawingHint, scenes, type SceneId } from "@/content/pages";
 import { homeHref, site } from "@/content/site";
+import { builtScenes } from "@/lib/story";
 
 export const metadata: Metadata = {
   title: { absolute: `${site.name}, ${site.tagline}. Kolkata` },
@@ -32,6 +33,55 @@ const surfaces: Partial<Record<SceneId, string>> = {
   events: "ink",
 };
 
+type Scene = (typeof scenes)[number];
+
+/** One scene as words and a drawing. */
+function StillScene({ scene, index }: { scene: Scene; index: number }) {
+  return (
+    <section
+      data-surface={surfaces[scene.id] ?? "paper"}
+      className="py-16 md:py-28"
+    >
+      <div className="wrap grid-page items-center gap-y-10">
+        <div
+          className={`col-span-4 md:col-span-12 nav:col-span-6 ${
+            index % 2 === 0 ? "" : "nav:order-2 nav:col-start-7"
+          }`}
+        >
+          <h2
+            data-headline
+            className="display-half max-w-[14ch]"
+          >
+            {scene.headline}
+          </h2>
+          {scene.links ? (
+            <p className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+              {scene.links.map((link) => (
+                <TextLink key={link.href} href={link.href} arrow>
+                  {link.label}
+                </TextLink>
+              ))}
+            </p>
+          ) : null}
+        </div>
+        <div
+          className={`col-span-4 flex gap-6 max-w-lg md:col-span-8 nav:col-span-5 ${
+            index % 2 === 0 ? "nav:col-start-8" : "nav:col-start-1 nav:row-start-1"
+          } ${sketches[scene.id]?.length === 2 ? "nav:flex-col" : ""}`}
+        >
+          {sketches[scene.id]?.map((name) => (
+            <Sketch
+              key={name}
+              name={name}
+              className="w-full min-w-0 flex-1"
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /**
  * The landing page. On its own it is text and drawings, which is the Still
  * version. Where the device can run it, the 3D story takes over the scenes that
@@ -40,7 +90,11 @@ const surfaces: Partial<Record<SceneId, string>> = {
 export default function LandingPage() {
   const [first, ...rest] = scenes;
   const last = rest.at(-1);
-  const middle = rest.slice(0, -1);
+  const middle = rest.slice(0, -1).map((scene, index) => ({ scene, index }));
+  const isBuilt = ({ scene }: { scene: Scene }) =>
+    builtScenes.some((id) => id === scene.id);
+  const built = middle.filter(isBuilt);
+  const later = middle.filter((entry) => !isBuilt(entry));
 
   return (
     <>
@@ -63,46 +117,14 @@ export default function LandingPage() {
           <Pencil className="absolute right-[4%] top-[calc(6rem+var(--header-height))] h-[clamp(7rem,100svh-31rem,13rem)] w-auto nav:h-[min(22rem,44svh)]" />
         }
         hint={drawingHint}
+        chapters={built.map(({ scene, index }) => ({
+          id: scene.id,
+          node: <StillScene scene={scene} index={index} />,
+        }))}
       />
 
-      {middle.map((scene, index) => (
-        <section
-          key={scene.id}
-          data-surface={surfaces[scene.id] ?? "paper"}
-          className="py-16 md:py-28"
-        >
-          <div className="wrap grid-page items-center gap-y-10">
-            <div
-              className={`col-span-4 md:col-span-12 nav:col-span-6 ${
-                index % 2 === 0 ? "" : "nav:order-2 nav:col-start-7"
-              }`}
-            >
-              <h2 className="display-half max-w-[14ch]">{scene.headline}</h2>
-              {scene.links ? (
-                <p className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
-                  {scene.links.map((link) => (
-                    <TextLink key={link.href} href={link.href} arrow>
-                      {link.label}
-                    </TextLink>
-                  ))}
-                </p>
-              ) : null}
-            </div>
-            <div
-              className={`col-span-4 flex gap-6 max-w-lg md:col-span-8 nav:col-span-5 ${
-                index % 2 === 0 ? "nav:col-start-8" : "nav:col-start-1 nav:row-start-1"
-              } ${sketches[scene.id]?.length === 2 ? "nav:flex-col" : ""}`}
-            >
-              {sketches[scene.id]?.map((name) => (
-                <Sketch
-                  key={name}
-                  name={name}
-                  className="w-full min-w-0 flex-1"
-                />
-              ))}
-            </div>
-          </div>
-        </section>
+      {later.map(({ scene, index }) => (
+        <StillScene key={scene.id} scene={scene} index={index} />
       ))}
 
       <section className="pb-4 pt-20 md:pt-32">

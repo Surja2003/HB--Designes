@@ -14,7 +14,21 @@ export const sceneRanges = {
 } as const;
 
 /** How far the 3D story is built. The still sections carry on from here. */
-export const builtTo = sceneRanges.mark[1];
+export const builtTo = sceneRanges.line[1];
+
+/** Still sections that the 3D takes over, in order. Their words stay in place. */
+export const builtScenes = ["line"] as const;
+
+/**
+ * How visible a scene's words are, from 0 to 1. The page fades them by this, and
+ * the picture keeps its line clear of them by the same amount.
+ */
+export function wordsSeen(scene: "mark" | "line", progress: number): number {
+  const seen = scene === "mark" ? (0.13 - progress) * 90 : (progress - 0.166) * 90;
+  // The last sliver of a fade only shows as a ghost, so it is simply gone.
+  if (seen < 0.04) return 0;
+  return Math.round(Math.min(1, seen) * 100) / 100;
+}
 
 /** Length of the whole story, in hundredths of the screen's height. */
 export const storyLength = { wide: 900, phone: 600 } as const;

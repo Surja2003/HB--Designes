@@ -40,7 +40,7 @@ export function HeaderBar() {
             href={site.phone.href}
             className="flex min-h-12 items-center gap-2 px-3 font-semibold"
           >
-            <Icon name="phone" className="size-5 text-pencil-yellow" />
+            <Icon name="phone" className="size-5 text-(--btn-bg)" />
             Call
           </a>
         </OnlyDuringStory>

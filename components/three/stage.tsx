@@ -15,7 +15,8 @@ import {
 } from "react";
 import * as THREE from "three";
 import type { DrawingControls } from "@/components/landing/landing-opening";
-import { builtTo, tierSettings, type Tier } from "@/lib/story";
+import type { StoryView } from "@/components/landing/story-store";
+import { builtTo, tierSettings, wordsSeen, type Tier } from "@/lib/story";
 import { debugLink, frameStats } from "./frame-stats";
 import { Drawing } from "./strokes";
 import { installToneCurve } from "./tone";
@@ -25,15 +26,13 @@ const Effects = dynamic(() => import("./effects"), { ssr: false });
 type StageProps = {
   tier: Tier;
   section: RefObject<HTMLElement | null>;
-  /** The headline's box. Nothing drawn may pass behind it. */
-  quiet: RefObject<HTMLElement | null>;
   controls: RefObject<DrawingControls>;
   onReady: () => void;
   onSlow: () => void;
   onLost: () => void;
   onFail: () => void;
   onDrawn: (drawn: boolean) => void;
-  onScreen: (active: boolean) => void;
+  onView: (view: StoryView | null) => void;
 };
 
 /** Kept outside React, so the drawing survives a tier change or lost graphics. */
@@ -62,10 +61,10 @@ export default function Stage(props: StageProps) {
       touch: window.matchMedia("(hover: none), (pointer: coarse)").matches,
       touchDrawing: false,
       trail: [],
-      quiet: new THREE.Vector4(2, 2, 3, 3),
       settled: false,
-      wordsTop: 0,
+      words: [0, 1].map(() => ({ quiet: new THREE.Vector4(2, 2, 3, 3), top: 0 })),
       headerBottom: 77,
+      behindHeader: "dark",
     }),
     [],
   );
@@ -98,6 +97,17 @@ export default function Stage(props: StageProps) {
       </Canvas>
       {advance ? <Conductor {...props} input={input} advance={advance} /> : null}
     </>
+  );
+}
+
+/** The words of each scene, which appear and leave as the story moves on. */
+function findFades(element: HTMLElement) {
+  const find = (selector: string) => element.querySelector<HTMLElement>(selector);
+  return ([
+    ["mark", find(".opening")],
+    ["line", find('[data-chapter="line"]')],
+  ] as const).flatMap(([scene, found]) =>
+    found ? [{ scene, element: found, last: -1 }] : [],
   );
 }
 
@@ -138,10 +148,10 @@ function Picture({
       await document.fonts.ready;
       if (cancelled) return;
       made = new World(gl, scene, firstTier.current, drawing);
-      made.resize(gl.domElement.clientWidth, gl.domElement.clientHeight, input.wordsTop);
+      made.resize(gl.domElement.clientWidth, gl.domElement.clientHeight, input.words);
       made.update(input, 0);
       // Build the shaders before anyone sees the scene, so it starts smoothly.
-      await gl.compileAsync(made.scene, made.camera);
+      await made.prepare();
       if (cancelled) return;
       set({ camera: made.camera });
       setWorld(made);
@@ -177,7 +187,7 @@ function Picture({
     }
     input.touchDrawing = controls.current.drawing;
     // Does nothing unless the screen, the headline or the tier has changed.
-    world.resize(size.width, size.height, input.wordsTop);
+    world.resize(size.width, size.height, input.words);
     world.update(input, Math.min(delta, 0.1));
     if (!drawing.isEmpty !== hadDrawn.current) {
       hadDrawn.current = !drawing.isEmpty;
@@ -197,13 +207,12 @@ function Picture({
 function Conductor({
   tier,
   section,
-  quiet,
   controls,
   input,
   advance,
   onSlow,
   onLost,
-  onScreen,
+  onView,
 }: StageProps & { input: Input; advance: (time: number) => void }) {
   const [debug] = useState(() => new URLSearchParams(window.location.search).has("debug"));
   const held = useRef<number | null>(null);
@@ -214,7 +223,7 @@ function Conductor({
 
   useEffect(() => {
     const element = section.current;
-    const stage = element?.querySelector<HTMLElement>(".opening-stage");
+    const stage = element?.querySelector<HTMLElement>(".story-stage");
     const canvas = stage?.querySelector("canvas");
     if (!element || !stage || !canvas) return;
 
@@ -228,13 +237,37 @@ function Conductor({
     gsap.ticker.lagSmoothing(0);
 
     let onScreen_ = true;
-    const readProgress = () => {
+    // Measured when something changes size, never while scrolling. Asking the
+    // browser for positions on every step costs more than the picture does.
+    const page = { top: 0, height: 1, screen: 1 };
+    const measurePage = () => {
       const box = element.getBoundingClientRect();
-      const length = box.height - window.innerHeight;
-      const along = length > 0 ? THREE.MathUtils.clamp(-box.top / length, 0, 1) : 0;
+      page.top = box.top + window.scrollY;
+      page.height = box.height;
+      page.screen = window.innerHeight;
+    };
+    const publish = () => {
+      const bottom = page.top + page.height - window.scrollY;
+      onView({
+        active: bottom > page.screen + 2,
+        underHeader: bottom > input.headerBottom,
+        tone: input.behindHeader,
+      });
+    };
+    const fades = findFades(element);
+    const readProgress = () => {
+      const gone = window.scrollY - page.top;
+      const length = page.height - page.screen;
+      const along = length > 0 ? THREE.MathUtils.clamp(gone / length, 0, 1) : 0;
       input.progress = along * builtTo;
-      onScreen_ = box.bottom > 0 && box.top < window.innerHeight;
-      onScreen(box.bottom > window.innerHeight * 0.5);
+      onScreen_ = page.height > gone && -gone < page.screen;
+      for (const fade of fades) {
+        const seen = wordsSeen(fade.scene, input.progress);
+        if (seen === fade.last) continue;
+        fade.last = seen;
+        fade.element.style.opacity = String(seen);
+      }
+      publish();
     };
     const trigger = ScrollTrigger.create({
       trigger: element,
@@ -245,28 +278,39 @@ function Conductor({
       onToggle: readProgress,
     });
 
-    const placeQuiet = () => {
-      const box = quiet.current?.getBoundingClientRect();
+    const headlines = [...element.querySelectorAll<HTMLElement>("[data-headline]")];
+    const placeWords = () => {
       const area = canvas.getBoundingClientRect();
-      if (!box || area.width === 0) return;
+      if (area.width === 0) return;
       const x = (value: number) => ((value - area.left) / area.width) * 2 - 1;
       const y = (value: number) => 1 - ((value - area.top) / area.height) * 2;
-      input.wordsTop = box.top - area.top;
+      headlines.forEach((headline, index) => {
+        const words = input.words[index];
+        if (!words) return;
+        const box = headline.getBoundingClientRect();
+        words.top = box.top - area.top;
+        words.quiet.set(
+          x(box.left) - 0.02,
+          y(box.bottom) - 0.02,
+          x(box.right) + 0.02,
+          y(box.top) + 0.02,
+        );
+        // On a phone the words fill the foot of the screen, so the line ends
+        // above them and does not come out again underneath.
+        if (index > 0 && area.width < area.height) {
+          words.quiet.set(-2, -2, 2, y(box.top) + 0.02);
+        }
+      });
       input.headerBottom =
         document.querySelector("header")?.offsetHeight ?? input.headerBottom;
-      input.quiet.set(
-        x(box.left) - 0.02,
-        y(box.bottom) - 0.02,
-        x(box.right) + 0.02,
-        y(box.top) + 0.02,
-      );
     };
     const words = new ResizeObserver(() => {
-      placeQuiet();
+      measurePage();
+      placeWords();
       ScrollTrigger.refresh();
     });
     words.observe(element);
-    if (quiet.current) words.observe(quiet.current);
+    headlines.forEach((headline) => words.observe(headline));
 
     // ---- The visitor's hand
     const place = (event: PointerEvent) => {
@@ -281,8 +325,8 @@ function Conductor({
       const over = event.target instanceof Element ? event.target : null;
       // It also stays out of the corner below and left of the headline's top
       // right, because from there its body would cross behind the words.
-      const { quiet: words } = input;
-      const behindWords = x < words.z && y < words.w;
+      const box = input.words[0]?.quiet;
+      const behindWords = box !== undefined && x < box.z && y < box.w;
       return !behindWords && over?.closest("[data-quiet], a, button") === null;
     };
     let starts = true;
@@ -350,6 +394,7 @@ function Conductor({
     // ---- Frames
     let last = 0;
     let slow = 0;
+    let struggling = 0;
     let settling = 0;
     const frame = (time: number) => {
       if (document.hidden || !onScreen_) {
@@ -362,17 +407,22 @@ function Conductor({
       if (held.current === null) input.time += Math.min(passed, 0.1);
       else input.time = held.current;
       input.settled = held.current !== null;
+      const before = input.behindHeader;
       advance(time);
+      if (input.behindHeader !== before) publish();
 
       // Two seconds of slow frames, and we ask for less. Never for more.
       settling += passed;
       if (settling > 1.5 && passed > 0 && passed < 0.5 && !debug) {
-        const slowest = { high: 1 / 45, medium: 1 / 38, low: 1 / 20 }[tierNow.current];
+        const slowest = { high: 1 / 45, medium: 1 / 38, low: 1 / 27 }[tierNow.current];
         slow = passed > slowest * 1.08 ? slow + passed : Math.max(0, slow - passed * 2);
-        if (slow > 2) {
+        // Under 25 frames a second is not acceptable for even that long.
+        struggling = passed > 1 / 25 ? struggling + passed : Math.max(0, struggling - passed * 2);
+        if (slow > 2 || struggling > 0.5) {
           // Give the lower tier a moment before judging it.
           slow = 0;
-          settling = 0;
+          struggling = 0;
+          settling = 0.7;
           onSlow();
         }
       }
@@ -384,8 +434,9 @@ function Conductor({
       onLost();
     };
     canvas.addEventListener("webglcontextlost", lost);
+    measurePage();
     readProgress();
-    placeQuiet();
+    placeWords();
     if (process.env.NODE_ENV !== "production") {
       // For the debug panel, for stills, and for comparing frames.
       debugLink.input = input;
@@ -395,11 +446,12 @@ function Conductor({
         const area = canvas.getBoundingClientRect();
         return [((at.x + 1) / 2) * area.width, ((1 - at.y) / 2) * area.height];
       };
-      Object.assign(window, { __story: { input, held, drawing, frameStats, toScreen } });
+      Object.assign(window, { __story: { input, held, drawing, frameStats, toScreen, drop: onSlow } });
     }
 
     return () => {
       debugLink.input = null;
+      fades.forEach((fade) => fade.element.style.removeProperty("opacity"));
       canvas.removeEventListener("webglcontextlost", lost);
       gsap.ticker.remove(frame);
       gsap.ticker.remove(smooth);
@@ -412,7 +464,7 @@ function Conductor({
       trigger.kill();
       lenis.destroy();
     };
-  }, [section, quiet, controls, input, advance, onSlow, onLost, onScreen, debug]);
+  }, [section, controls, input, advance, onSlow, onLost, onView, debug]);
 
   return null;
 }

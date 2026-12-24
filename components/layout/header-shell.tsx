@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useStoryActive } from "@/components/landing/story-store";
+import { storyIsUnderHeader, useStoryView } from "@/components/landing/story-store";
 import { darkOpeningId } from "@/lib/dark-opening";
 
 /** Pages that begin dark, so the first paint is already right. */
@@ -15,7 +15,7 @@ const darkPages = ["/"];
  */
 export function HeaderShell({ children }: { children: ReactNode }) {
   const startsDark = darkPages.includes(usePathname());
-  const story = useStoryActive();
+  const story = useStoryView();
   const [hidden, setHidden] = useState(false);
   // Near the top there is no slide. The header is simply there.
   const [atTop, setAtTop] = useState(true);
@@ -27,6 +27,8 @@ export function HeaderShell({ children }: { children: ReactNode }) {
     last.current = window.scrollY;
 
     const checkOpening = () => {
+      // The story says for itself what is behind the header.
+      if (storyIsUnderHeader()) return;
       const opening = document.getElementById(darkOpeningId);
       const height = header.current?.offsetHeight ?? 0;
       setPastOpening(
@@ -54,22 +56,26 @@ export function HeaderShell({ children }: { children: ReactNode }) {
     };
   }, [startsDark]);
 
-  const dark = startsDark && !pastOpening;
+  const dark = story.underHeader
+    ? story.tone === "dark" || story.tone === "mixed"
+    : startsDark && !pastOpening;
 
   return (
     <header
       ref={header}
       data-surface={dark ? "slate" : "paper"}
       className={`sticky top-0 z-40 border-b focus-within:translate-y-0 nav:translate-y-0 ${
-        dark ? "border-transparent" : "border-rule"
+        dark || story.underHeader ? "border-transparent" : "border-rule"
       } ${
         // Over the 3D story there is only the picture behind the words.
-        dark && story ? "bg-transparent!" : ""
+        story.underHeader && (story.tone === "dark" || story.tone === "light")
+          ? "bg-transparent!"
+          : ""
       } ${
         atTop ? "" : "transition-transform duration-300 ease-(--ease-out)"
       } ${
         // During the story it stays, because it holds the only Call button.
-        hidden && !story ? "-translate-y-full" : ""
+        hidden && !story.underHeader ? "-translate-y-full" : ""
       }`}
     >
       {children}

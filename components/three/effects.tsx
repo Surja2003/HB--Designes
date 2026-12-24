@@ -2,9 +2,16 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { N8AOPostPass } from "n8ao/src/N8AOPostPass.js";
-import { Effect, EffectComposer, EffectPass, RenderPass } from "postprocessing";
+import {
+  DepthOfFieldEffect,
+  Effect,
+  EffectComposer,
+  EffectPass,
+  RenderPass,
+} from "postprocessing";
 import { useEffect, useState } from "react";
-import { HalfFloatType } from "three";
+import { HalfFloatType, Uniform, Vector3 } from "three";
+import { focus } from "./focus";
 import { toneCurve } from "./tone";
 
 /**
@@ -17,18 +24,25 @@ class FinishEffect extends Effect {
       "Finish",
       /* glsl */ `
       ${toneCurve}
+      uniform float corners;
       float grainAt(vec2 p) {
         return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
       }
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         vec3 colour = softShoulder(inputColor.rgb);
         vec2 away = uv - 0.5;
-        colour *= 1.0 - 0.3 * smoothstep(0.18, 0.75, dot(away, away) * 1.6);
+        colour *= 1.0 - corners * smoothstep(0.18, 0.75, dot(away, away) * 1.6);
         float grain = grainAt(floor(uv * resolution) + floor(time * 14.0) * 17.0) - 0.5;
         vec3 seen = max(sqrt(max(colour, 0.0)) + grain * 0.02, 0.0);
         outputColor = vec4(seen * seen, inputColor.a);
       }`,
+      { uniforms: new Map([["corners", new Uniform(0.3)]]) },
     );
+  }
+
+  update() {
+    const corners = this.uniforms.get("corners");
+    if (corners) corners.value = focus.corners;
   }
 }
 
@@ -44,6 +58,7 @@ export default function Effects() {
   const size = useThree((state) => state.size);
   const ratio = useThree((state) => state.viewport.dpr);
   const [composer, setComposer] = useState<EffectComposer | null>(null);
+  const [lens, setLens] = useState<{ pass: EffectPass; effect: DepthOfFieldEffect } | null>(null);
 
   useEffect(() => {
     const made = new EffectComposer(gl, {
@@ -58,11 +73,25 @@ export default function Effects() {
     shade.setQualityMode("Medium");
     made.addPass(new RenderPass(scene, camera));
     made.addPass(shade);
+    // A shallow lens for the close scenes. It rests, and costs nothing, in the
+    // others. It needs a pass of its own because it reads its neighbours.
+    const effect = new DepthOfFieldEffect(camera, {
+      worldFocusDistance: 10,
+      worldFocusRange: 10,
+      bokehScale: 0,
+      resolutionScale: 0.5,
+    });
+    effect.target = new Vector3();
+    const pass = new EffectPass(camera, effect);
+    pass.enabled = false;
+    made.addPass(pass);
     made.addPass(new EffectPass(camera, new FinishEffect()));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- made here because it needs the live renderer
     setComposer(made);
+    setLens({ pass, effect });
     return () => {
       setComposer(null);
+      setLens(null);
       made.dispose();
     };
   }, [gl, scene, camera]);
@@ -73,6 +102,12 @@ export default function Effects() {
 
   // A priority above zero hands the drawing over from React Three Fiber to us.
   useFrame((_, delta) => {
+    if (lens) {
+      lens.pass.enabled = focus.blur > 0.02;
+      lens.effect.bokehScale = focus.blur;
+      lens.effect.target?.copy(focus.point);
+      lens.effect.cocMaterial.worldFocusRange = focus.depth;
+    }
     if (composer) composer.render(delta);
     else gl.render(scene, camera);
   }, 1);

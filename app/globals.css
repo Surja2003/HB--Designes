@@ -430,41 +430,38 @@
   }
 }
 
-/* ---------- Landing opening ----------
-   One full screen, reaching up behind the header. The still version and the 3D
-   story use exactly the same box, so nothing moves when the story arrives. Only
-   the section's length changes, below the edge of the screen. */
+/* ---------- Landing story ----------
+   The still version is ordinary sections. When the 3D story runs, the same
+   sections are laid over one another on a single pinned screen, and only their
+   words remain. The first screen is the same box either way, so nothing moves
+   when the story arrives. */
+
+.story {
+  --top: calc(var(--header-height) + 1px);
+  position: relative;
+  margin-top: calc(-1 * var(--top));
+  background: var(--slate);
+}
+
+.story-stage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
+  overflow: clip;
+}
 
 .opening {
-  --top: calc(var(--header-height) + 1px);
-  margin-top: calc(-1 * var(--top));
+  position: relative;
   min-height: 100svh;
-  overflow-x: clip;
-}
-
-.opening-stage {
-  position: sticky;
-  top: 0;
-  /* The largest the screen gets, so a phone's address bar can slide away
-     without a gap opening or the picture jumping. */
-  height: 100lvh;
-  margin-bottom: -100lvh;
-}
-
-.opening:not([data-story]) .opening-stage {
-  height: 100svh;
-  margin-bottom: -100svh;
+  padding-top: var(--top);
+  background: none;
 }
 
 .opening-words {
-  position: sticky;
-  top: var(--top);
   display: flex;
   min-height: calc(100svh - var(--top) - var(--bar-height));
   flex-direction: column;
-  justify-content: space-between;
-  gap: 2.5rem;
-  margin-top: var(--top);
+  justify-content: flex-end;
   padding-block: 2rem;
   pointer-events: none;
 
@@ -481,22 +478,28 @@
   }
 }
 
-.opening[data-story="on"] {
-  height: calc(100svh + var(--phone));
-  cursor: crosshair;
+.story-skip {
+  position: absolute;
+  top: calc(var(--top) + 2rem);
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  background: none;
+  pointer-events: none;
 
-  @media (width >= 56rem) {
-    height: calc(100svh + var(--wide));
+  & > * {
+    pointer-events: auto;
   }
 
-  :is(h1, p) {
-    cursor: auto;
+  @media (width >= 48rem) {
+    top: calc(var(--top) + 3.5rem);
   }
 }
 
 .opening-controls {
-  position: sticky;
-  top: calc(100svh - var(--bar-height));
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
   min-height: var(--bar-height);
   align-items: center;
@@ -508,25 +511,101 @@
   }
 
   @media (width >= 56rem) {
-    top: calc(100svh - 5.25rem);
-    margin-top: -5.25rem;
+    bottom: 1.5rem;
     justify-content: flex-end;
+  }
+}
+
+.story[data-story="on"] {
+  display: grid;
+  height: calc(100svh + var(--phone));
+  grid-template: 100% / 100%;
+
+  @media (width >= 56rem) {
+    height: calc(100svh + var(--wide));
+  }
+
+  & > * {
+    position: sticky;
+    top: 0;
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
+  .story-stage {
+    /* The largest the screen gets, so a phone's address bar can slide away
+       without a gap opening or the picture jumping. */
+    height: 100lvh;
+  }
+
+  .opening {
+    height: 100svh;
+    min-height: 0;
+    cursor: crosshair;
+  }
+
+  :is(h1, h2, p) {
+    cursor: auto;
+  }
+
+  .story-skip {
+    top: calc(var(--top) + 2rem);
+    margin-top: calc(var(--top) + 2rem);
+
+    @media (width >= 48rem) {
+      top: calc(var(--top) + 3.5rem);
+      margin-top: calc(var(--top) + 3.5rem);
+    }
+  }
+
+  .chapter {
+    height: 100svh;
+    opacity: 0;
+    pointer-events: none;
+
+    /* The still section lends its words. Its colour and drawing step aside. */
+    & > section {
+      height: 100%;
+      padding: var(--top) 0 0;
+      background: none;
+    }
+
+    & .sketch {
+      display: none;
+    }
+
+    /* A little smaller than on the still page: it shares the screen. */
+    & h2 {
+      font-size: clamp(2.125rem, 1rem + 2.6vw, 3.625rem);
+
+      @media (width >= 56rem) {
+        max-width: none;
+        text-wrap: wrap;
+      }
+    }
+
+    & > section > div {
+      height: 100%;
+      align-content: end;
+      padding-bottom: 2rem;
+
+      @media (width >= 48rem) {
+        padding-bottom: 3.5rem;
+      }
+    }
+
+    & a {
+      pointer-events: auto;
+    }
   }
 }
 
 /* A phone on its side: little height, plenty of width. */
 @media (height < 31rem) and (width >= 36rem) {
   .opening-words {
-    justify-content: flex-end;
     padding-block: 0.75rem;
 
-    & > :first-child {
-      position: absolute;
-      top: 0.25rem;
-      right: var(--gutter);
-    }
-
-    & > :last-child {
+    & > * {
       padding-top: 0;
     }
 
@@ -537,6 +616,27 @@
     & .lead {
       margin-top: 0.75rem;
       font-size: 1rem;
+    }
+  }
+
+  .story-skip,
+  .story[data-story="on"] .story-skip {
+    top: calc(var(--top) + 0.25rem);
+  }
+
+  .story[data-story="on"] {
+    .story-skip {
+      margin-top: calc(var(--top) + 0.25rem);
+    }
+
+    .chapter h2 {
+      max-width: 11ch;
+      font-size: 2rem;
+    }
+
+    /* Clear of the bottom bar, which returns at the end of the story. */
+    .chapter > section > div {
+      padding-bottom: calc(var(--bar-height) + 0.5rem);
     }
   }
 }

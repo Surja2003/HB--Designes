@@ -47,12 +47,16 @@ export const castShadowGlsl = /* glsl */ `
   uniform vec2 uSlant;
   uniform float uSoft, uShade;
 
-  float castShade(vec2 at) {
+  // The shade on level ground at a height, leaving out one link of the chains
+  // (the wheel must not darken itself).
+  float castShadeOn(vec2 at, float ground, int skip) {
     float most = 0.0;
     for (int i = 0; i < ${castPoints * castChains - 1}; i++) {
-      if (i == ${castPoints - 1}) continue;
+      if (i == ${castPoints - 1} || i == skip) continue;
       vec4 a = uCast[i];
       vec4 b = uCast[i + 1];
+      a.z = max(a.z - ground, 0.0);
+      b.z = max(b.z - ground, 0.0);
       vec2 pa = a.xy - uSlant * a.z;
       vec2 ab = b.xy - uSlant * b.z - pa;
       float t = clamp(dot(at - pa, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0);
@@ -66,5 +70,8 @@ export const castShadowGlsl = /* glsl */ `
       most = max(most, cover);
     }
     return most * uShade;
+  }
+  float castShade(vec2 at) {
+    return castShadeOn(at, 0.0, -1);
   }
 `;
