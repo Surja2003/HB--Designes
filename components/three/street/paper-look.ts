@@ -119,12 +119,14 @@ const seenGlsl = /* glsl */ `
 `;
 
 /** Card, plaster, paint, glass and chrome, lit by sun, sky and the board. */
-export function printedPaper(uniforms: StreetUniforms) {
+export function printedPaper(uniforms: StreetUniforms, rich: boolean) {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
     dithering: true,
   });
+  // The weathering is only worked out where the device has time for it.
+  if (rich) material.defines = { RICH: "" };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -183,11 +185,14 @@ export function printedPaper(uniforms: StreetUniforms) {
         // Lime wash weathers: broad patches, streaks where the rain runs down,
         // and grime that climbs from the pavement.
         float upright_ = plaster_ * (1.0 - smoothstep(0.35, 0.7, side_.y));
+        float fine_ = fibre_.a;
+        #ifdef RICH
         float patch_ = texture2D(uFibre, grain_ * 0.043 + 0.3).b * 0.6 + texture2D(uFibre, grain_ * 0.11).b * 0.4;
         float run_ = texture2D(uFibre, grain_ * vec2(0.19, 0.013) + 0.17).b;
-        float fine_ = texture2D(uFibre, grain_ * 1.9).a;
+        fine_ = texture2D(uFibre, grain_ * 1.9).a;
         diffuseColor.rgb *= 1.0 - upright_ * 0.34 * smoothstep(0.47, 0.66, patch_);
         diffuseColor.rgb *= 1.0 - upright_ * 0.42 * smoothstep(0.5, 0.62, run_) * smoothstep(0.42, 0.6, patch_ + 0.1);
+        #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.135, 0.11), upright_ * 0.5 * exp(-max(vAt.y, 0.0) * 1.7) * (0.6 + 0.8 * (fine_ - 0.3)));
         diffuseColor.rgb *= 1.0 + upright_ * 0.16 * (fine_ - 0.5);
         // Clear paint and chrome hold less light of their own.
@@ -269,8 +274,9 @@ export type GroundPlan = {
   rails: number;
 };
 
-export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan) {
+export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan, rich: boolean) {
   const material = new THREE.MeshLambertMaterial({ color: "#ffffff", dithering: true });
+  if (rich) material.defines = { RICH: "" };
   const n = (value: number) => value.toFixed(3);
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -312,13 +318,17 @@ export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan) {
         // Asphalt: crushed stone in tar, worn paler where the wheels run, with
         // patches from old repairs, cracks between them, and drips of oil.
         float near_eye = 1.0 - smoothstep(0.02, 0.09, soft_);
-        float stone_ = texture2D(uFibre, vAt.xz * 1.7).a * 0.5 + texture2D(uFibre, vAt.zx * 4.3).a * 0.5;
+        float stone_ = texture2D(uFibre, vAt.xz * 1.7).a;
+        #ifdef RICH
+        stone_ = stone_ * 0.5 + texture2D(uFibre, vAt.zx * 4.3).a * 0.5;
+        #endif
         float worn_ = texture2D(uFibre, vAt.xz * vec2(0.09, 0.02)).b;
         vec3 tar_ = vec3(0.092, 0.094, 0.099) * (0.82 + 0.5 * worn_);
         tar_ *= 1.0 + (stone_ - 0.5) * 1.5 * near_eye;
         tar_ += vec3(0.10) * smoothstep(0.66, 0.8, stone_) * near_eye;
         float lane_ = band(abs(x_ - ${n(plan.road - 1.15)}) - 0.72, 0.24, 0.16);
         tar_ *= 1.0 + 0.2 * lane_;
+        #ifdef RICH
         vec2 mend_ = floor(vAt.xz * vec2(0.42, 0.19) + 0.31);
         float mended_ = step(0.8, fract(sin(dot(mend_, vec2(12.9, 78.2))) * 43758.5));
         tar_ *= 1.0 - 0.3 * mended_;
@@ -326,6 +336,7 @@ export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan) {
         tar_ *= 1.0 - 0.6 * (1.0 - smoothstep(0.002, 0.007, split_)) * near_eye;
         float oil_ = smoothstep(0.62, 0.74, texture2D(uFibre, vAt.xz * vec2(0.16, 0.07) + 0.6).b) * band(x_ - ${n(plan.road - 1.15)}, 0.5, 0.4);
         tar_ *= 1.0 - 0.45 * oil_;
+        #endif
         // Rails, and the pale stone they are set in.
         float bed_ = max(band(x_ - ${n(plan.rails)}, 0.95, 0.03), 0.0) * beyond_;
         vec2 sett_ = vec2(x_ * 3.4, z_ * 5.2 + step(1.0, mod(floor(x_ * 3.4), 2.0)) * 0.5);
@@ -372,6 +383,7 @@ export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan) {
         vec3 back_ = normalize(reflect(in_, vec3(0.0, 1.0, 0.0)) + vec3(ripple_.x, 0.0, ripple_.y) * 0.5);
         float edge_ = pow(1.0 - clamp(-in_.y, 0.0, 1.0), 4.0);
         vec3 there_ = seen(vAt, back_, 0.12);
+        #ifdef RICH
         if (uMirrored > 0.0) {
           // Rough tar smears what it mirrors, and more so further away from it.
           vec2 on_ = vMirror.xy / vMirror.w + ripple_ * 0.05;
@@ -384,6 +396,7 @@ export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan) {
           }
           there_ = mix(there_, sum_ / 7.0, uMirrored);
         }
+        #endif
         float give_ = uWet * mix(film_ * (0.05 + 0.55 * edge_), 0.1 + 0.82 * edge_, pool_) * (1.0 - 0.85 * quiet_);
         outgoingLight = mix(outgoingLight, there_, clamp(give_, 0.0, 0.92));
         outgoingLight = throughAir(outgoingLight, length(vViewPosition));

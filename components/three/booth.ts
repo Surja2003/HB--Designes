@@ -31,7 +31,7 @@ export class Booth {
   readonly group = new THREE.Group();
   readonly uniforms = streetUniforms();
   /** Printed card that stands up from the page, the same as the street's. */
-  readonly card = printedPaper(this.uniforms);
+  readonly card = printedPaper(this.uniforms, false);
   readonly cardShadow = paperShadow(this.uniforms);
   private readonly bin: { dispose(): void }[] = [this.card, this.cardShadow];
   private readonly eye = new THREE.Vector3();

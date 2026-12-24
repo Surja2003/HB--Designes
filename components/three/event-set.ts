@@ -53,14 +53,14 @@ function bands(): THREE.CanvasTexture {
  * head, and two arms that hang from the shoulder so some of them can go up.
  */
 function figure(detail: number): THREE.BufferGeometry {
-  const sides = detail > 0.6 ? 14 : 8;
+  const sides = detail >= 1 ? 12 : 7;
   const outline = [
     [0.16, 0], [0.175, 0.5], [0.19, 0.72], [0.175, 0.86], [0.205, 1.02], [0.225, 1.14],
     [0.2, 1.22], [0.11, 1.28], [0.055, 1.31], [0.052, 1.39],
   ].map(([r, y]) => new THREE.Vector2(r, y));
   const trunk = new THREE.LatheGeometry(outline, sides);
   trunk.scale(1.05, 1, 0.66);
-  const head = new THREE.SphereGeometry(0.115, sides, Math.max(6, sides - 4));
+  const head = new THREE.SphereGeometry(0.115, sides, Math.max(5, sides - 4));
   head.scale(0.88, 1.16, 1);
   head.translate(0, 1.5, 0.01);
   const hair = new THREE.SphereGeometry(0.124, sides, Math.max(6, sides - 4), 0, Math.PI * 2, 0, 1.75);
@@ -68,7 +68,7 @@ function figure(detail: number): THREE.BufferGeometry {
   hair.rotateX(0.42);
   hair.translate(0, 1.515, 0.018);
   const arm = (side: number) => {
-    const made = new THREE.CapsuleGeometry(0.047, 0.5, 3, Math.max(5, sides - 6));
+    const made = new THREE.CapsuleGeometry(0.047, 0.5, 3, Math.max(4, sides - 6));
     made.translate(side * 0.25, 0.88, 0);
     return made;
   };

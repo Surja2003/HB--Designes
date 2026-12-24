@@ -163,7 +163,7 @@ export class Street {
   readonly cast = new CastShadow();
 
   private readonly board: Board;
-  private readonly card = printedPaper(this.uniforms);
+  private readonly card: THREE.Material;
   private readonly cardShadow = paperShadow(this.uniforms);
   /** The wet road, which gives the street back on the High tier. */
   private readonly mirror: Reflector | null = null;
@@ -186,6 +186,8 @@ export class Street {
     const plan = tall ? tallPlan : widePlan;
     this.plan = plan;
     const { detail } = settings;
+    const best = detail >= 1;
+    this.card = printedPaper(this.uniforms, best);
     this.group.rotation.x = Math.PI / 2;
     this.uniforms.uFibre.value = fibre;
     this.uniforms.uBoard.value.set(plan.hoarding.at[0], plan.hoarding.at[1], plan.hoarding.at[2]);
@@ -211,9 +213,9 @@ export class Street {
     block.customDepthMaterial = this.cardShadow;
 
     const sheet = new THREE.PlaneGeometry(260, 200);
-    const tar = groundPaper(this.uniforms, { road: plan.road, pavement: plan.pavement, cross: plan.cross, rails: plan.rails });
+    const tar = groundPaper(this.uniforms, { road: plan.road, pavement: plan.pavement, cross: plan.cross, rails: plan.rails }, best);
     let ground: THREE.Mesh<THREE.PlaneGeometry, THREE.Material>;
-    if (detail >= 1) {
+    if (best) {
       // Borrowed for the way it looks from under the road. The road's own
       // surface decides how much of that is seen.
       const mirror = new Reflector(sheet, { textureWidth: 1024, textureHeight: 1024, clipBias: 0.002 });
