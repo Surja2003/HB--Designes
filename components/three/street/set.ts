@@ -40,7 +40,7 @@ export class StreetSet implements Scenery {
   }
 
   update(shoot: Shoot, share: number): Tone {
-    const { camera, values, input, size, gaze } = shoot;
+    const { camera, input, size, gaze } = shoot;
     const street = this.fit(shoot);
     const { shot } = street.plan;
     toStory([follow(shot.x, share), follow(shot.y, share), follow(shot.z, share)], this.eye);
