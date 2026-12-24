@@ -90,8 +90,12 @@ export class Booth {
     const aspect = size.width / size.height;
     const tall = clamp((1.15 - aspect) / 0.45, 0, 1);
     const lens = follow(shot.lens, share);
-    // A tall screen sees less across, so it opens the lens a little.
-    const angle = lerp(lens, Math.min(60, lens * 1.35), tall);
+    // A tall screen sees less across, so it opens the lens until most of the
+    // subject fits. The words take the foot of a phone's screen.
+    const more = Math.max(1, 0.9 / aspect);
+    const half = (lens * Math.PI) / 360;
+    const opened = Math.min(64, (Math.atan(Math.tan(half) * more) * 360) / Math.PI);
+    const angle = lerp(lens, opened, tall);
     const right = (side === "left" ? shift : -shift) * (1 - tall);
     aim(camera, size, this.eye, this.look, angle, right, lift * tall);
     return this.look;

@@ -589,7 +589,7 @@
       }
     }
 
-    & a {
+    & :is(a, button) {
       pointer-events: auto;
     }
   }
