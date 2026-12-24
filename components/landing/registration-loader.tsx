@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { logo } from "@/content/logo";
 import { useLoaded } from "./story-store";
 
 const seenKey = "hb-registered";
-/** The longest the loader may hold anyone up. */
-const longest = 2500;
+/** The plates slide into line over at least this long, however fast the page loads. */
+const slide = 2800;
+/** If loading is slower than this, the plates line up anyway and the page carries on. */
+const longest = 3600;
+/** A moment in perfect register before the page shows through. */
+const hold = 600;
+/** The fade that opens onto the landing page. */
+const fade = 1000;
 
 /** Where each plate starts, out of register, in viewBox units. */
 const plates = [
@@ -16,71 +22,83 @@ const plates = [
   { colour: "var(--key)", x: -18, y: 34 },
 ] as const;
 
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
 /**
  * Registration: the four printing plates of the logo slide into line as the
- * landing loads, using its real progress. Once per visit, never more than two
- * and a half seconds, and then the page carries on regardless.
+ * landing loads, following its real progress, but never faster than the slide
+ * time. They hold in register, then the loader fades away onto the page. About
+ * four and a half seconds in all, once per visit.
  */
 export function RegistrationLoader() {
   const progress = useLoaded();
-  const [phase, setPhase] = useState<"on" | "leaving" | "gone">("on");
-  const [timedOut, setTimedOut] = useState(false);
+  const [seen, setSeen] = useState(false);
   const [calm, setCalm] = useState(false);
-  const started = useRef(0);
+  const [elapsed, setElapsed] = useState(0);
+  /** When the plates came into register, in milliseconds from the start. */
+  const [lined, setLined] = useState<number | null>(null);
 
   // Seen already this visit: away before the first paint.
   useLayoutEffect(() => {
-    let seen = false;
+    let before = false;
     try {
-      seen = sessionStorage.getItem(seenKey) === "1";
+      before = sessionStorage.getItem(seenKey) === "1";
     } catch {
-      seen = false;
+      before = false;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- must happen before the first paint
-    if (seen) setPhase("gone");
+    setSeen(before);
     setCalm(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    started.current = performance.now();
   }, []);
 
+  // One clock for the whole loader.
   useEffect(() => {
-    if (phase !== "on") return;
-    const timer = window.setTimeout(() => setTimedOut(true), longest);
-    return () => window.clearTimeout(timer);
-  }, [phase]);
+    if (seen) return;
+    const start = performance.now();
+    let frame = 0;
+    const tick = () => {
+      const now = performance.now() - start;
+      setElapsed(now);
+      if (now < longest + hold + fade + 200) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [seen]);
 
-  const done = progress >= 1 || timedOut;
+  // Shown progress follows the real one, but takes at least the slide time.
+  const shown = Math.min(Math.min(1, progress), elapsed / slide);
+  const ready = shown >= 1 || elapsed >= longest;
   useEffect(() => {
-    if (!done || phase !== "on") return;
+    if (!ready || lined !== null || seen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the moment once
+    setLined(elapsed);
     try {
       sessionStorage.setItem(seenKey, "1");
     } catch {
       // Private browsing may refuse. It only means the loader shows again.
     }
-    // A moment in perfect register, then away.
-    const held = window.setTimeout(() => setPhase("leaving"), calm ? 0 : 260);
-    return () => window.clearTimeout(held);
-  }, [done, phase, calm]);
+  }, [ready, lined, seen, elapsed]);
 
-  useEffect(() => {
-    if (phase !== "leaving") return;
-    const away = window.setTimeout(() => setPhase("gone"), 420);
-    return () => window.clearTimeout(away);
-  }, [phase]);
-
-  if (phase === "gone") return null;
-  const off = calm || done ? 0 : 1 - Math.min(1, progress);
+  const since = lined === null ? 0 : elapsed - lined;
+  if (seen || since > hold + fade) return null;
+  const leaving = lined !== null && since > hold;
+  const off = calm || ready ? 0 : 1 - easeOut(shown);
   const { width, height } = logo.viewBox;
 
   return (
     <div
-      className={`registration ${phase === "leaving" ? "registration-leaving" : ""}`}
+      className={`registration ${leaving ? "registration-leaving" : ""}`}
       role="progressbar"
       aria-label="Loading"
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(Math.min(1, progress) * 100)}
+      aria-valuenow={Math.round(shown * 100)}
     >
-      <svg viewBox={`-140 -140 ${width + 280} ${height + 280}`} className="registration-mark" aria-hidden="true">
+      <svg
+        viewBox={`-140 -140 ${width + 280} ${height + 280}`}
+        className="registration-mark"
+        aria-hidden="true"
+      >
         {/* The crosshair the printer lines the plates up on. */}
         <g stroke="var(--key)" strokeWidth="3" fill="none" opacity="0.7">
           <circle cx={width / 2} cy={height / 2} r="60" />
@@ -90,11 +108,8 @@ export function RegistrationLoader() {
         {plates.map((plate) => (
           <g
             key={plate.colour}
-            style={{
-              transform: `translate(${plate.x * off}px, ${plate.y * off}px)`,
-              transition: calm ? "none" : "transform 380ms var(--ease-out)",
-              mixBlendMode: "multiply",
-            }}
+            transform={`translate(${(plate.x * off).toFixed(2)} ${(plate.y * off).toFixed(2)})`}
+            style={{ mixBlendMode: "multiply" }}
             fill={plate.colour}
           >
             <path d={logo.mark} fillRule="evenodd" />

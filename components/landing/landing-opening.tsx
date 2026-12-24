@@ -60,6 +60,7 @@ export function LandingOpening({
 
   const fallBack = useCallback((why: string) => {
     setLoaded(1);
+    console.info(`HB Designs: showing the still landing page because ${why}.`);
     setReason(why);
     setStoryView(null);
     setDrawn(false);
@@ -79,6 +80,12 @@ export function LandingOpening({
         setTier(choice.tier);
         // The still page is ready as it is. The story still has to build.
         setLoaded(choice.tier === "still" ? 1 : 0.4);
+        // Says in the console why, so a still page never leaves anyone guessing.
+        console.info(
+          choice.tier === "still"
+            ? `HB Designs: showing the still landing page because ${choice.reason}.`
+            : `HB Designs: 3D story at ${choice.tier} quality (${choice.reason}).`,
+        );
         setDebug(DebugPanel !== null && new URLSearchParams(window.location.search).has("debug"));
       };
       if ("requestIdleCallback" in window) {
@@ -128,7 +135,11 @@ export function LandingOpening({
   const onSlow = useCallback(
     () => {
       setReason("frames were slow for two seconds");
-      setTier((now) => (now === "still" ? now : lowerTier[now]));
+      setTier((now) => {
+        const next = now === "still" ? now : lowerTier[now];
+        console.info(`HB Designs: frames were slow, so the story drops from ${now} to ${next}.`);
+        return next;
+      });
     },
     [],
   );

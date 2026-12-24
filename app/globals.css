@@ -603,7 +603,7 @@
   display: grid;
   place-items: center;
   background: var(--paper);
-  transition: opacity 400ms var(--ease-out);
+  transition: opacity 1000ms ease-in-out;
 }
 
 .registration-leaving {

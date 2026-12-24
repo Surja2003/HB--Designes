@@ -160,7 +160,8 @@ function Picture({
       setLoaded(0.9);
       set({ camera: made.camera });
       setWorld(made);
-    })().catch(() => {
+    })().catch((error) => {
+      console.error("HB Designs: the 3D story could not start, so the still page is shown.", error);
       if (!cancelled) onFail();
     });
     return () => {

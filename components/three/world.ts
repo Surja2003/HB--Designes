@@ -192,7 +192,7 @@ export class World {
 
   /** Everything that belongs to scenes 1 and 2 alone. */
   private readonly desk = new THREE.Group();
-  private readonly sets: readonly Scenery[] = [
+  private sets: Scenery[] = [
     new PrintSet(),
     new StreetSet(),
     new MediaSet(),
@@ -453,9 +453,13 @@ export class World {
    */
   async prepare() {
     const shoot = this.shoot(this.lastInput);
-    for (const set of this.sets) {
-      set.update(shoot, 0.9);
-      set.group.visible = true;
+    for (const set of [...this.sets]) {
+      try {
+        set.update(shoot, 0.9);
+        set.group.visible = true;
+      } catch (error) {
+        this.drop(set, error);
+      }
     }
     this.away = true;
     const { renderer, scene, camera } = this;
@@ -480,6 +484,19 @@ export class World {
     this.update(this.lastInput, 0);
   }
 
+  /** Takes a scene that failed out of the story, and says why in the console. */
+  private drop(set: Scenery, error: unknown) {
+    console.error(`HB Designs: scene "${set.scene}" could not be drawn and is left out.`, error);
+    set.group.visible = false;
+    this.sets = this.sets.filter((each) => each !== set);
+    try {
+      set.dispose();
+    } catch {
+      // Already broken. Nothing more to free.
+    }
+    this.scene.remove(set.group);
+  }
+
   /** Which set the story is on. None means the desk. */
   private setAt(progress: number): Scenery | null {
     let found: Scenery | null = null;
@@ -498,7 +515,7 @@ export class World {
   }
 
   /** `dt` only drives the springs, which settle to the same place every time. */
-  update(input: Input, dt: number) {
+  update(input: Input, dt: number): void {
     const { values } = this;
     this.lastInput = input;
     this.timeline.time(input.progress);
@@ -518,9 +535,15 @@ export class World {
     if (set) {
       const [from, to] = sceneRanges[set.scene];
       input.trail.length = 0;
-      input.behindHeader = set.update(this.shoot(input), clamp((input.progress - from) / (to - from), 0, 1));
-      this.away = true;
-      return;
+      try {
+        input.behindHeader = set.update(this.shoot(input), clamp((input.progress - from) / (to - from), 0, 1));
+        this.away = true;
+        return;
+      } catch (error) {
+        // One broken scene must not take the whole story down with it.
+        this.drop(set, error);
+        return this.update(input, dt);
+      }
     }
     if (this.away) {
       this.away = false;

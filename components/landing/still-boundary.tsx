@@ -13,7 +13,8 @@ export class StillBoundary extends Component<
     return { failed: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: unknown) {
+    console.error("HB Designs: the 3D story stopped, so the still page is shown.", error);
     this.props.onFail();
   }
 
