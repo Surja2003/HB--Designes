@@ -33,15 +33,33 @@ export const site = {
   },
 } as const;
 
-/** Open questions for the client. Each one is also listed in CONFIRM.md. */
-export const openFacts: {
-  hours: Fact<string>;
-  social: Fact<string>;
-  team: Fact<string>;
-} = {
+/**
+ * Open questions for the client: section 11 of the brief. Each one is also in
+ * CONFIRM.md. The brands and events themselves are listed in work.ts.
+ */
+export const openFacts: Record<
+  | "domain"
+  | "logoFile"
+  | "hours"
+  | "social"
+  | "team"
+  | "clientLogos"
+  | "eventPhotos"
+  | "events",
+  Fact<string>
+> = {
+  domain: unconfirmed("Exact name of the new .design domain"),
+  logoFile: unconfirmed("The original vector logo file"),
   hours: unconfirmed("Working hours, to be supplied"),
   social: unconfirmed("Social media links, to be supplied"),
   team: unconfirmed("Team names and photos, to be supplied"),
+  clientLogos: unconfirmed(
+    "Permission to show each client logo, and what HB Designs did for each",
+  ),
+  eventPhotos: unconfirmed(
+    "Permission to publish event photos that show performers or other recognisable people",
+  ),
+  events: unconfirmed("Which events HB Designs managed"),
 };
 
 export type NavItem = { label: string; href: string };

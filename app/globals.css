@@ -12,6 +12,8 @@
   --pencil-red-text: #760202;
   --pencil-yellow: #efc82a;
   --wood: #fbeddf;
+  /* The pencil's own wood. Darker, so it stands out on paper and on --wood. */
+  --pencil-wood: #f3dcc2;
 
   /* Registration effect only. Never for text. */
   --cyan: #00aeef;

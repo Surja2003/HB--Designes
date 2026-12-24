@@ -41,8 +41,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           Skip to content
         </a>
-        <Header />
+        {/* Paper runs behind the header too, so no slate shows while it moves.
+            The slate body is only for the area below the footer. */}
         <div className="flex-1 bg-paper">
+          <Header />
           <main id="main" tabIndex={-1} className="outline-none">
             {children}
           </main>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { GraphiteLine } from "@/components/brand/graphite-line";
 import { Logo } from "@/components/brand/logo";
@@ -28,15 +27,15 @@ import { addressLine } from "@/lib/address";
 import { contrast } from "@/lib/contrast";
 import { visibleFacts } from "@/lib/facts";
 
+/**
+ * A working page for the team. The file ends in .dev.tsx, which only the
+ * development server reads, so the route does not exist in production.
+ */
 export const metadata: Metadata = {
   title: "Components",
   description: "Every part the HB Designs website is built from.",
   robots: { index: false, follow: false },
 };
-
-/** A working page for the team. Production builds only show it on request. */
-const available =
-  process.env.NODE_ENV !== "production" || process.env.SHOW_COMPONENTS === "1";
 
 const sections = [
   ["logo", "Logo"],
@@ -368,8 +367,6 @@ function FieldsSection() {
 /* ---------- Page ---------- */
 
 export default function ComponentsPage() {
-  if (!available) notFound();
-
   const shownBrands = visibleFacts(brands);
   const shownEvents = visibleFacts(events);
 
@@ -381,7 +378,7 @@ export default function ComponentsPage() {
           <br />
           build with
         </h1>
-        <GraphiteLine pencil className="mr-20 mt-14 md:mr-36 md:mt-10" />
+        <GraphiteLine pencil className="mr-24 mt-28 md:mr-40 md:mt-16" />
         <div className="grid-page mt-8 gap-y-8">
           <p className="lead col-span-4 md:col-span-6">
             Every page of the {site.name} site is put together from the pieces
@@ -546,8 +543,8 @@ export default function ComponentsPage() {
         id="line"
         note="The line stretches to any width. The pencil stays pinned to the point where it ends."
       >
-        <div className="space-y-24 pt-16">
-          <GraphiteLine pencil className="mr-20 md:mr-36" />
+        <div className="space-y-36 pt-28">
+          <GraphiteLine pencil className="mr-24 md:mr-40" />
           <GraphiteLine pencil className="max-w-44" />
         </div>
         <div className="mt-16 flex items-end gap-6 rounded-cut bg-wood p-6 md:gap-10 md:p-8">

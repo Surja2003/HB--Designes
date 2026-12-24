@@ -10,17 +10,20 @@ To confirm a fact: correct its `value` in the content file, set
 ## Open items
 
 - [ ] **1. Domain.** Exact name of the new `.design` domain.
+      `openFacts.domain` in `content/site.ts`
 - [ ] **2. Logo file.** The original vector logo. The site uses a redraw of a
       small picture until then. Replace the paths in `content/logo.ts`.
+      `openFacts.logoFile` in `content/site.ts`
 - [ ] **3a. Working hours.** `openFacts.hours` in `content/site.ts`
 - [ ] **3b. Social media links.** `openFacts.social` in `content/site.ts`
 - [ ] **3c. Team names and photos.** `openFacts.team` in `content/site.ts`
 - [ ] **4. Client logos.** For each brand below: may we show the logo, and what
-      did HB Designs do for them? `brands` in `content/work.ts`
+      did HB Designs do for them? `brands` in `content/work.ts` and
+      `openFacts.clientLogos` in `content/site.ts`
 - [ ] **5. Event photos.** Permission to publish photos that show performers or
-      other recognisable people.
+      other recognisable people. `openFacts.eventPhotos` in `content/site.ts`
 - [ ] **6. Events.** Which events did HB Designs manage?
-      `events` in `content/work.ts`
+      `events` in `content/work.ts` and `openFacts.events` in `content/site.ts`
 
 ## 4. Brand by brand
 

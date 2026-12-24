@@ -13,8 +13,8 @@ export function Footer() {
   return (
     <footer>
       {/* The line lies along the footer's top edge and stops at the pencil. */}
-      <div className="overflow-hidden pt-20">
-        <GraphiteLine pencil className="mr-24 md:mr-40" />
+      <div className="overflow-hidden pt-32">
+        <GraphiteLine pencil className="mr-28 md:mr-48" />
       </div>
       <div data-surface="slate">
         <div className="wrap grid-page gap-y-10 py-14 md:py-20">
