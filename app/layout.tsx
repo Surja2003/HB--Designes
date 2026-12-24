@@ -33,6 +33,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en-IN"
       className={`${display.variable} ${body.variable} ${bangla.variable}`}
     >
+      <head>
+        {/* The landing's loader shows once a visit. Seen already: it stays
+            away from the very first paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(sessionStorage.getItem('hb-registered')==='1'){var s=document.createElement('style');s.textContent='.registration{display:none}';document.head.appendChild(s)}}catch(e){}",
+          }}
+        />
+      </head>
       {/* Leaves room under the footer for the bottom bar on small screens. */}
       <body className="flex min-h-dvh flex-col bg-slate pb-[calc(var(--bar-height)+env(safe-area-inset-bottom))] nav:pb-0">
         <a
