@@ -1,0 +1,55 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { BottomBar } from "@/components/layout/bottom-bar";
+import { Footer } from "@/components/layout/footer";
+import { Header } from "@/components/layout/header";
+import { site } from "@/content/site";
+import { bangla, body, display } from "./fonts";
+import "./globals.css";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
+export const metadata: Metadata = {
+  metadataBase: siteUrl ? new URL(siteUrl) : undefined,
+  title: {
+    default: `${site.name}, ${site.tagline}`,
+    template: `%s | ${site.name}`,
+  },
+  description: site.description,
+  // Until the new domain is set, keep every build out of search results.
+  robots: siteUrl ? undefined : { index: false, follow: false },
+  // Phone numbers are already links. Stop iPhones restyling them.
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#fafaf7",
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html
+      lang="en-IN"
+      className={`${display.variable} ${body.variable} ${bangla.variable}`}
+    >
+      {/* Leaves room under the footer for the bottom bar on small screens. */}
+      <body className="flex min-h-dvh flex-col bg-slate pb-[calc(var(--bar-height)+env(safe-area-inset-bottom))] nav:pb-0">
+        <a
+          href="#main"
+          className="fixed left-4 top-0 z-50 -translate-y-[120%] rounded-cut bg-ink px-5 py-3 font-semibold text-white focus:translate-y-4"
+        >
+          Skip to content
+        </a>
+        <Header />
+        <div className="flex-1 bg-paper">
+          <main id="main" tabIndex={-1} className="outline-none">
+            {children}
+          </main>
+          <Footer />
+        </div>
+        <BottomBar />
+      </body>
+    </html>
+  );
+}

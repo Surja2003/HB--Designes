@@ -1,0 +1,378 @@
+@import "tailwindcss";
+
+/* ---------- Tokens ---------- */
+
+:root {
+  --slate: #373c42;
+  --ink: #23272c;
+  --paper: #fafaf7;
+  --silver: #d9d7d8;
+  --graphite: #5b6067;
+  --pencil-red: #e12129;
+  --pencil-red-text: #760202;
+  --pencil-yellow: #efc82a;
+  --wood: #fbeddf;
+
+  /* Registration effect only. Never for text. */
+  --cyan: #00aeef;
+  --magenta: #ec008c;
+  --key: #1a1a1a;
+
+  --service-print: #00763a;
+  --service-outdoor: #b5006e;
+  --service-media: #98151a;
+  --service-events: #8e0052;
+  --service-web: #0b4e9f;
+  --service-photo: #23272c;
+
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+  --header-height: 4.75rem;
+  --bar-height: 3.75rem;
+}
+
+@theme {
+  /* Only the brand's own colours, fonts and corners exist as utilities. */
+  --color-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --color-white: #fff;
+  --radius-cut: 2px;
+  /* Where the full navigation replaces the menu button and the bottom bar. */
+  --breakpoint-nav: 56rem;
+}
+
+@theme inline {
+  --color-slate: var(--slate);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-silver: var(--silver);
+  --color-graphite: var(--graphite);
+  --color-pencil-red: var(--pencil-red);
+  --color-pencil-red-text: var(--pencil-red-text);
+  --color-pencil-yellow: var(--pencil-yellow);
+  --color-wood: var(--wood);
+
+  --color-service-print: var(--service-print);
+  --color-service-outdoor: var(--service-outdoor);
+  --color-service-media: var(--service-media);
+  --color-service-events: var(--service-events);
+  --color-service-web: var(--service-web);
+  --color-service-photo: var(--service-photo);
+
+  /* These follow the surface they sit on. */
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-rule: var(--rule);
+
+  --font-display: var(--font-anybody), "Anybody Fallback", sans-serif;
+  --font-body:
+    var(--font-anek-latin), var(--font-anek-bangla), system-ui, sans-serif;
+  --font-bangla: var(--font-anek-bangla), sans-serif;
+}
+
+/* Stands in for Anybody at its wide setting while the real font loads. */
+@font-face {
+  font-family: "Anybody Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Roboto Bold"),
+    local("Roboto-Bold");
+  size-adjust: 122%;
+  ascent-override: 78%;
+  descent-override: 19%;
+  line-gap-override: 0%;
+}
+
+/* ---------- Surfaces ----------
+   A component never picks its own colours. It reads them from the surface it
+   sits on, so the brief's contrast rules hold wherever it is placed. */
+
+:root,
+[data-surface="paper"] {
+  --surface: var(--paper);
+  --fg: var(--ink);
+  --fg-soft: var(--graphite);
+  --rule: #c9c9c4;
+  --focus: var(--ink);
+  --btn-bg: var(--pencil-red-text);
+  --btn-bg-hover: #5a0101;
+  --btn-fg: #fff;
+  --underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.4C22 2 41 4.3 66 3.1S118 2.2 141 3.6 182 2.6 200 3.2' fill='none' stroke='%23760202' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+[data-surface="slate"],
+[data-surface="ink"] {
+  --surface: var(--slate);
+  --fg: #fff;
+  --fg-soft: var(--silver);
+  --rule: #6b7178;
+  --focus: var(--pencil-yellow);
+  --btn-bg: var(--pencil-yellow);
+  --btn-bg-hover: #ffdc4d;
+  --btn-fg: var(--ink);
+  --underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.4C22 2 41 4.3 66 3.1S118 2.2 141 3.6 182 2.6 200 3.2' fill='none' stroke='%23EFC82A' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+[data-surface="ink"] {
+  --surface: var(--ink);
+}
+
+[data-surface] {
+  background-color: var(--surface);
+  color: var(--fg);
+}
+
+/* ---------- Base ---------- */
+
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-padding-top: calc(var(--header-height) + 1.5rem);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* A full-screen menu is open: hold the page still behind it. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  @media (width >= 64rem) {
+    body {
+      font-size: 1.125rem;
+    }
+  }
+
+  :lang(bn) {
+    font-family: var(--font-bangla);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  button:not(:disabled),
+  label[for],
+  select {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--pencil-yellow);
+    color: var(--ink);
+  }
+}
+
+/* ---------- Type ---------- */
+
+@utility display-1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.125rem, 1.2rem + 4.1vw, 5rem);
+  font-stretch: 130%;
+  font-weight: 650;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+@utility display-2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.625rem, 1.15rem + 2vw, 3rem);
+  font-stretch: 130%;
+  font-weight: 650;
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+}
+
+@utility display-3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.1875rem, 1.08rem + 0.5vw, 1.5rem);
+  font-stretch: 125%;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+}
+
+@utility lead {
+  font-size: clamp(1.125rem, 1.02rem + 0.5vw, 1.375rem);
+  line-height: 1.5;
+}
+
+@utility small {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+@utility measure {
+  max-width: 65ch;
+}
+
+/* ---------- Layout ---------- */
+
+@utility wrap {
+  width: 100%;
+  max-width: calc(80rem + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+  --gutter: 1.25rem;
+
+  @media (width >= 48rem) {
+    --gutter: 2.5rem;
+  }
+}
+
+/* 4 columns on a phone, 12 on a desktop. */
+@utility grid-page {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 1rem;
+
+  @media (width >= 48rem) {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+}
+
+/* ---------- Links ---------- */
+
+/* The line under a link is drawn by hand, and redrawn when you point at it. */
+@utility pencil-link {
+  padding-bottom: 0.2em;
+  background-image: var(--underline);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 6px;
+
+  &:hover {
+    animation: redraw 420ms var(--ease-out);
+  }
+}
+
+@keyframes redraw {
+  from {
+    background-size: 0% 6px;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+/* For short, one-line headings: they widen as they come into view. */
+@utility widen {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      white-space: nowrap;
+      animation: widen linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 38%;
+    }
+  }
+}
+
+@keyframes widen {
+  from {
+    font-stretch: 60%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Form controls ---------- */
+
+@utility control {
+  display: block;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.75rem 0.875rem;
+  border: 1.5px solid var(--graphite);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  /* Below 16px, iPhones zoom the page when a field is tapped. */
+  font-size: max(1rem, 1em);
+  line-height: 1.4;
+  transition: border-color 200ms var(--ease-out);
+
+  &::placeholder {
+    color: var(--graphite);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  &[aria-invalid="true"] {
+    border-width: 2.5px;
+    border-color: var(--pencil-red-text);
+  }
+
+  &:disabled {
+    border-style: dashed;
+    background: transparent;
+    color: var(--graphite);
+    cursor: not-allowed;
+  }
+}
+
+@utility tick {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--pencil-red-text);
+}
+
+/* ---------- Full-screen menu ---------- */
+
+.menu {
+  transition:
+    transform 320ms var(--ease-out),
+    display 320ms allow-discrete,
+    overlay 320ms allow-discrete;
+  transform: translateY(-100%);
+
+  &[open] {
+    transform: none;
+
+    @starting-style {
+      transform: translateY(-100%);
+    }
+  }
+
+  &::backdrop {
+    background: none;
+  }
+}
