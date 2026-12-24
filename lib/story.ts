@@ -44,7 +44,7 @@ const wordsOn: Record<StoryScene, readonly [from: number, to: number]> = {
   outdoor: [0.482, 0.535],
   media: [0.565, 0.655],
   events: [0.69, 0.775],
-  screen: [0.81, 0.895],
+  screen: [0.838, 0.897],
   end: [0.94, 2],
 };
 

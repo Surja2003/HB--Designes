@@ -1,7 +1,7 @@
 "use client";
 
 import gsap from "gsap";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import type { DrawingControls } from "@/components/landing/landing-opening";
 import { stampLogo } from "@/components/landing/stamp-logo";
 import { followStory, type WordsBox } from "@/components/landing/story-scroll";
@@ -35,12 +35,14 @@ const between = (value: number, from: number, to: number) => {
 /** The story recorded once, played by the scroll. The drawing on it is live. */
 export default function FilmStage({ section, controls, onReady, onFail, onDrawn, onView }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  // A turned phone gets the other recording.
+  const tall = useSyncExternalStore(onResize, isTall, () => false);
 
   useEffect(() => {
     const element = section.current;
     const view = canvas.current;
     if (!element || !view) return;
-    const player = new Player(element, view, controls, { onReady, onFail, onDrawn, onView });
+    const player = new Player(element, view, tall, controls, { onReady, onFail, onDrawn, onView });
     Object.assign(controls.current, { clear: () => player.clear() });
     setHoardingSaver(() => player.saveHoarding());
     const page = controls.current;
@@ -49,10 +51,17 @@ export default function FilmStage({ section, controls, onReady, onFail, onDrawn,
       Object.assign(page, { clear: () => {} });
       player.stop();
     };
-  }, [section, controls, onReady, onFail, onDrawn, onView]);
+  }, [section, controls, tall, onReady, onFail, onDrawn, onView]);
 
   return <canvas ref={canvas} className="film" />;
 }
+
+/** The same turning point as .film in the CSS. */
+const isTall = () => window.innerWidth / window.innerHeight <= 0.9;
+const onResize = (tell: () => void) => {
+  window.addEventListener("resize", tell);
+  return () => window.removeEventListener("resize", tell);
+};
 
 const box = () => ({
   x: 2, y: 2, z: 3, w: 3,
@@ -62,10 +71,8 @@ const box = () => ({
 });
 
 class Player {
-  private readonly tall = window.innerWidth / window.innerHeight < 0.9;
-  private readonly name = this.tall ? "tall" : "wide";
-  private readonly file = new FilmFile(`/story/${this.name}.film`);
-  private readonly boardFile = new FilmFile(`/story/${this.name}-board.film`);
+  private readonly file: FilmFile;
+  private readonly boardFile: FilmFile;
   private readonly pictures: Unpacked;
   private readonly boards: Unpacked;
   private readonly sprites = new Map<string, ImageBitmap>();
@@ -107,9 +114,13 @@ class Player {
   constructor(
     element: HTMLElement,
     private readonly view: HTMLCanvasElement,
+    private readonly tall: boolean,
     private readonly controls: RefObject<DrawingControls>,
     private readonly on: Pick<Props, "onReady" | "onFail" | "onDrawn" | "onView">,
   ) {
+    const name = tall ? "tall" : "wide";
+    this.file = new FilmFile(`/story/${name}.film`);
+    this.boardFile = new FilmFile(`/story/${name}-board.film`);
     this.pictures = new Unpacked(this.file, this.tall ? 34 : 26);
     this.boards = new Unpacked(this.boardFile, 12);
     const ctx = view.getContext("2d", { alpha: false });

@@ -19,6 +19,9 @@ export type WordsBox = {
 /** Counted from arriving at the last words to the main site gliding in. */
 const restAtEnd = 1900;
 
+/** Where a story that has just stopped was. Turning a phone starts another. */
+let left: { progress: number; width: number; at: number } | null = null;
+
 type Options = {
   element: HTMLElement;
   /** The box the picture fills. */
@@ -161,8 +164,17 @@ export function followStory({ element, picture, words, tone, onView, onProgress 
     });
     state.headerBottom = document.querySelector("header")?.offsetHeight ?? state.headerBottom;
   };
+  let wide = window.innerWidth;
   const watch = new ResizeObserver(() => {
+    // Turning a phone changes the story's length. The visitor stays where they
+    // were in it. A phone's address bar only changes the height, so it is left.
+    const turned = isOn() && window.innerWidth !== wide && state.progress > 0 && state.progress < builtTo * 0.999;
+    wide = window.innerWidth;
     measurePage();
+    if (turned) {
+      const top = page.top + (state.progress / builtTo) * (page.height - page.screen);
+      window.scrollTo({ top, behavior: "instant" });
+    }
     placeWords();
     ScrollTrigger.refresh();
     readProgress();
@@ -171,6 +183,11 @@ export function followStory({ element, picture, words, tone, onView, onProgress 
   headlines.forEach((headline) => watch.observe(headline));
 
   measurePage();
+  if (left && isOn() && left.width !== wide && performance.now() - left.at < 1000) {
+    const top = page.top + (left.progress / builtTo) * (page.height - page.screen);
+    window.scrollTo({ top, behavior: "instant" });
+  }
+  left = null;
   readProgress();
   placeWords();
 
@@ -178,6 +195,9 @@ export function followStory({ element, picture, words, tone, onView, onProgress 
     state,
     publish,
     stop() {
+      if (isOn() && state.progress > 0 && state.progress < builtTo * 0.999) {
+        left = { progress: state.progress, width: wide, at: performance.now() };
+      }
       stopGlide();
       for (const move of moves) window.removeEventListener(move, stopGlide);
       fades.forEach(({ element: faded }) => {

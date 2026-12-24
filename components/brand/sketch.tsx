@@ -125,9 +125,13 @@ export type SketchName = keyof typeof drawings;
 export function Sketch({
   name,
   className = "",
+  drawn = false,
 }: {
   name: SketchName;
   className?: string;
+  /** The pencil draws it line by line as the page opens, and it has a small
+      movement of its own while the visitor scrolls. */
+  drawn?: boolean;
 }) {
   const drawing: Drawing = drawings[name];
   return (
@@ -135,16 +139,18 @@ export function Sketch({
       viewBox="0 0 240 160"
       fill="none"
       aria-hidden="true"
-      className={`sketch overflow-visible ${className}`}
+      data-sketch={name}
+      className={`sketch overflow-visible ${drawn ? "sketch-draws" : ""} ${className}`}
     >
       {drawing.wash ? (
         <path
+          className="sketch-wash"
           d={drawing.wash}
           fill="var(--accent, var(--pencil-yellow))"
           transform="translate(3 3)"
         />
       ) : null}
-      {drawing.lines.map((d) => (
+      {drawing.lines.map((d, i) => (
         <path
           key={d}
           d={d}
@@ -154,6 +160,7 @@ export function Sketch({
           strokeWidth="2.25"
           strokeLinecap="round"
           strokeLinejoin="round"
+          style={drawn ? { animationDelay: `${120 + i * 130}ms` } : undefined}
         />
       ))}
     </svg>

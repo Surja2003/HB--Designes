@@ -17,6 +17,9 @@ const DebugPanel =
     ? null
     : dynamic(() => import("./debug-panel"), { ssr: false });
 
+/** The longest wait for the live 3D, in milliseconds. */
+const patience = 8000;
+
 /** Set by the page's own controls and read by the 3D on every frame. */
 export type DrawingControls = {
   /** Touch only: the visitor has switched drawing on. */
@@ -178,6 +181,16 @@ export function LandingOpening({
     },
     [tier, toFilm],
   );
+
+  // Building the live 3D may take a slow machine very long. Nobody waits for that.
+  useEffect(() => {
+    if (!liveTier || drawn) return;
+    const timer = setTimeout(() => {
+      setLiveTier(null);
+      toFilm("the live 3D took too long to build");
+    }, patience);
+    return () => clearTimeout(timer);
+  }, [liveTier, drawn, toFilm]);
 
   function toggleDrawing() {
     const next = !drawing;

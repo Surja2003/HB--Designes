@@ -1,7 +1,26 @@
+/** With gaps for the doors. */
+const walls = [
+  "M198 52H330M396 52H446V118M446 156V170H400M352 170H252M222 170H198V120M198 84V52",
+  "M198 52H130V148H198",
+  "M446 52H522V172H496M466 172H448",
+  "M252 206H522V172M252 172V206",
+] as const;
+
 /**
  * The brochure's plan of The Floor, redrawn flat. Only The Floor and the side
  * room have measurements. The words beside it say the same thing.
  */
+/** The walls by themselves, to be stacked into a model. See floor-model.tsx. */
+export function FloorWalls() {
+  return (
+    <svg viewBox="0 0 532 352" className="h-auto w-full" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="square">
+      {walls.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
 export function FloorPlan({
   title,
   floorSize,
@@ -47,10 +66,9 @@ export function FloorPlan({
       />
 
       {/* Walls, with gaps for the doors */}
-      <path {...wall} d="M198 52H330M396 52H446V118M446 156V170H400M352 170H252M222 170H198V120M198 84V52" />
-      <path {...wall} d="M198 52H130V148H198" />
-      <path {...wall} d="M446 52H522V172H496M466 172H448" />
-      <path {...wall} d="M252 206H522V172M252 172V206" />
+      {walls.map((d) => (
+        <path key={d} {...wall} d={d} />
+      ))}
       <path {...wall} strokeWidth={3} d="M222 172V236H8M250 208V264H8" />
 
       {/* Stairs */}

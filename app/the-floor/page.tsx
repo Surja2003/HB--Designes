@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BookingForm } from "@/components/forms/booking-form";
-import { FloorPlan } from "@/components/sections/floor-plan";
+import { FloorModel } from "@/components/sections/floor-model";
+import { FloorPlan, FloorWalls } from "@/components/sections/floor-plan";
 import { ButtonLink } from "@/components/ui/button";
 import { SiteImage } from "@/components/ui/site-image";
 import { TextLink } from "@/components/ui/text-link";
@@ -115,10 +116,15 @@ export default function FloorPage() {
 
       <section className="wrap grid-page items-center gap-y-8 py-14 md:py-20">
         <div className="col-span-4 md:col-span-8">
-          <FloorPlan
-            title={`Plan of ${floor.name}. ${floor.planDescription}`}
-            floorSize={main.size}
-            sideRoomSize={side.size}
+          <FloorModel
+            flat={
+              <FloorPlan
+                title={`Plan of ${floor.name}. ${floor.planDescription}`}
+                floorSize={main.size}
+                sideRoomSize={side.size}
+              />
+            }
+            walls={<FloorWalls />}
           />
         </div>
         <div className="col-span-4 md:col-span-4">

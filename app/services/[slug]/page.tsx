@@ -73,6 +73,7 @@ export default async function ServicePage({ params }: Props) {
         </div>
         <Sketch
           name={service.slug}
+          drawn
           className="col-span-4 w-full max-w-sm md:col-span-4"
         />
       </div>

@@ -548,6 +548,7 @@
 
   .chapter {
     height: 100svh;
+    overflow: clip;
     opacity: 0;
     pointer-events: none;
 
@@ -616,17 +617,24 @@
     & :is(a, button) {
       pointer-events: auto;
     }
+
+    /* The bottom bar is back by the last words, so they stand above it. */
+    &[data-chapter="end"] > section > div {
+      @media (width < 56rem) {
+        padding-bottom: calc(var(--bar-height) + env(safe-area-inset-bottom) + 1.5rem);
+      }
+    }
   }
 }
 
 /* Over the story the header has no edge: only a little shade that fades away
    below it, so the menu reads in front of lamps and windows too. */
 .header-veil {
-  background: linear-gradient(to bottom, rgb(250 250 247 / 0.86), rgb(250 250 247 / 0.55) 60%, transparent) !important;
+  background: linear-gradient(to bottom, rgb(250 250 247 / 0.86), rgb(250 250 247 / 0.55) 60%, transparent) border-box !important;
 }
 
 .header-veil-dark {
-  background: linear-gradient(to bottom, rgb(16 17 24 / 0.78), rgb(16 17 24 / 0.42) 60%, transparent) !important;
+  background: linear-gradient(to bottom, rgb(16 17 24 / 0.78), rgb(16 17 24 / 0.42) 60%, transparent) border-box !important;
 }
 
 /* The registration loader, once per visit on the landing page. Everything moves
@@ -707,6 +715,146 @@
   to {
     visibility: hidden;
     opacity: 0;
+  }
+}
+
+/* ---------- Drawings that draw themselves ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .sketch-draws .sketch-line {
+    stroke-dasharray: 1;
+    animation: sketch-line 900ms cubic-bezier(0.4, 0, 0.2, 1) backwards;
+  }
+
+  .sketch-draws .sketch-wash {
+    animation: sketch-wash 900ms 900ms ease-out backwards;
+  }
+
+  /* Each service's own small idea, turned by the scroll. */
+  @supports (animation-timeline: scroll()) {
+    .sketch-draws:is([data-sketch="event-management"], [data-sketch="outdoor-advertising"], [data-sketch="branding-print"], [data-sketch="media-planning"], [data-sketch="photography"], [data-sketch="web-design"], [data-sketch="pot"]) .sketch-wash {
+      animation:
+        sketch-wash 900ms 900ms ease-out backwards,
+        var(--idea) linear both;
+      animation-timeline: auto, scroll(root);
+      animation-range: normal, 0 70vh;
+      animation-composition: replace;
+      transform-box: fill-box;
+      transform-origin: 50% 0;
+    }
+  }
+}
+
+/* The beams sweep, day turns to night on the hoarding, the box shuts, the
+   signal goes out, the picture develops and the wireframe fills in. */
+[data-sketch="event-management"] { --idea: idea-beams; }
+[data-sketch="outdoor-advertising"] { --idea: idea-night; }
+[data-sketch="branding-print"] { --idea: idea-fold; }
+[data-sketch="media-planning"] { --idea: idea-signal; }
+[data-sketch="photography"] { --idea: idea-develop; }
+[data-sketch="web-design"] { --idea: idea-fill; }
+[data-sketch="pot"] { --idea: idea-fill; }
+
+@keyframes sketch-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes sketch-wash {
+  from {
+    fill-opacity: 0;
+  }
+}
+
+@keyframes idea-beams {
+  to {
+    transform: translate(3px, 3px) skewX(-16deg);
+  }
+}
+
+@keyframes idea-night {
+  to {
+    fill: #26314f;
+  }
+}
+
+@keyframes idea-fold {
+  to {
+    transform: translate(3px, 3px) scaleY(0.72);
+  }
+}
+
+@keyframes idea-signal {
+  50% {
+    fill: var(--cyan);
+  }
+
+  to {
+    fill: var(--magenta);
+  }
+}
+
+@keyframes idea-develop {
+  from {
+    opacity: 0.15;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes idea-fill {
+  from {
+    transform: translate(3px, 3px) scaleX(0.35);
+  }
+
+  to {
+    transform: translate(3px, 3px);
+  }
+}
+
+/* ---------- The Floor, stood up ---------- */
+
+.floor-model {
+  perspective: 1500px;
+  touch-action: pan-y;
+
+  &.is-raised {
+    cursor: grab;
+    user-select: none;
+  }
+}
+
+.floor-model-plan {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  .is-raised & {
+    transform: scale(0.86) rotateX(var(--tip)) rotateZ(var(--turn));
+    transition-duration: 180ms;
+  }
+}
+
+.floor-model-wall {
+  position: absolute;
+  inset: 0;
+  color: #d9d3c6;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 300ms;
+
+  &:last-child {
+    color: var(--ink);
+  }
+
+  .is-raised & {
+    opacity: 1;
+    transform: translateZ(calc(var(--up) * 3.4px));
   }
 }
 
@@ -792,13 +940,12 @@
 
   .story[data-story="on"] {
     .chapter h2 {
-      max-width: 11ch;
-      font-size: 2rem;
+      max-width: 17ch;
+      font-size: 1.625rem;
     }
 
-    /* Clear of the bottom bar, which returns at the end of the story. */
-    .chapter > section > div {
-      padding-bottom: calc(var(--bar-height) + 0.5rem);
+    .chapter:not([data-chapter="end"]) > section > div {
+      padding-bottom: 1rem;
     }
   }
 }

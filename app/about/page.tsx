@@ -25,6 +25,7 @@ export default function AboutPage() {
       <section className="wrap grid-page items-center gap-y-8 py-14 md:py-20">
         <Sketch
           name="pot"
+          drawn
           className="col-span-4 mx-auto w-full max-w-md md:col-span-6"
         />
         <div className="col-span-4 md:col-span-5 md:col-start-8">

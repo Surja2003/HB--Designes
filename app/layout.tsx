@@ -16,10 +16,33 @@ export const metadata: Metadata = {
     template: `%s | ${site.name}`,
   },
   description: site.description,
+  // Every page names its own address as the one to show in search.
+  alternates: siteUrl ? { canonical: "./" } : undefined,
+  openGraph: { siteName: site.name, locale: "en_IN", type: "website" },
+  twitter: { card: "summary_large_image" },
   // Until the new domain is set, keep every build out of search results.
   robots: siteUrl ? undefined : { index: false, follow: false },
   // Phone numbers are already links. Stop iPhones restyling them.
   formatDetection: { telephone: false },
+};
+
+/** The business, in the form search engines read. Only confirmed facts. */
+const business = {
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  name: site.name,
+  description: site.description,
+  telephone: site.phone.href.replace("tel:", ""),
+  email: site.email.display,
+  foundingDate: String(site.established),
+  url: siteUrl,
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: `${site.office.street}, ${site.office.area}`,
+    addressLocality: site.office.city,
+    postalCode: site.office.postcode,
+    addressCountry: "IN",
+  },
 };
 
 export const viewport: Viewport = {
@@ -61,6 +84,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Footer />
         </div>
         <BottomBar />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(business).replaceAll("<", "\\u003c") }}
+        />
       </body>
     </html>
   );

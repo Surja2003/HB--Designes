@@ -105,7 +105,7 @@ function EndScene({ scene }: { scene: Scene }) {
   return (
     <section data-surface="paper" className="pb-4 pt-20 md:pt-32">
       <div className="wrap">
-        <h2 data-headline className="display-1 max-w-[16ch]">
+        <h2 data-headline className="display-1 w-fit max-w-[16ch]">
           {scene.headline}
         </h2>
         {/* The still page draws its own line. In the story, the pencil does. */}
@@ -141,6 +141,9 @@ export default function LandingPage() {
 
   return (
     <>
+      <noscript>
+        <style>{".registration{display:none}"}</style>
+      </noscript>
       <RegistrationLoader />
       <LandingOpening
         skip={
