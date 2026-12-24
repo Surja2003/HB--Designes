@@ -531,7 +531,7 @@ export default function ComponentsPage() {
       >
         <h3 className="display-3 mb-4">Header on dark, for the landing page</h3>
         <div data-surface="slate" className="rounded-cut">
-          <HeaderBar tone="white" />
+          <HeaderBar />
         </div>
         <h3 className="display-3 mb-4 mt-12">Bottom bar on a phone</h3>
         <div className="max-w-96">

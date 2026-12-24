@@ -2,14 +2,17 @@ import { logo } from "@/content/logo";
 import { site } from "@/content/site";
 
 type LogoProps = {
-  /** "colour" on paper, "white" on slate or ink. */
-  tone?: "colour" | "white";
+  /**
+   * By default the logo is in colour on paper and white on dark, following the
+   * surface it sits on. "white" forces the white version.
+   */
+  tone?: "auto" | "white";
   /** Drawn height in pixels. Never below 50, so DESIGNS stays readable. */
   height?: number;
   className?: string;
 };
 
-export function Logo({ tone = "colour", height = 56, className }: LogoProps) {
+export function Logo({ tone = "auto", height = 56, className }: LogoProps) {
   const { viewBox, colours } = logo;
   const drawn = Math.max(50, height);
   const white = tone === "white";
@@ -24,11 +27,11 @@ export function Logo({ tone = "colour", height = 56, className }: LogoProps) {
       className={className}
     >
       <path
-        fill={white ? colours.reversed : colours.mark}
+        fill={white ? colours.reversed : `var(--logo, ${colours.mark})`}
         fillRule="evenodd"
         d={logo.mark}
       />
-      <path fill={white ? colours.reversed : colours.word} d={logo.word} />
+      <path fill={white ? colours.reversed : `var(--logo, ${colours.word})`} d={logo.word} />
     </svg>
   );
 }

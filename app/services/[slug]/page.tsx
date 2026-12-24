@@ -52,7 +52,11 @@ export default async function ServicePage({ params }: Props) {
       <div className="wrap grid-page items-end gap-y-8 pb-14 pt-10 md:pb-20 md:pt-20">
         <div className="col-span-4 md:col-span-8">
           <h1 className="text-(--service)">
-            <span className="display-3 block">{service.name}</span>
+            <span className="display-3 block">
+              {service.name}
+              {/* Read out and indexed, not shown. */}
+              <span className="sr-only">:</span>
+            </span>{" "}
             <span className="display-1 mt-4 block max-w-[16ch]">
               {service.headline}
             </span>

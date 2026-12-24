@@ -89,7 +89,7 @@ export const process: readonly Step[] = [
   },
   {
     title: "Make",
-    text: "We finish the design and produce it. Print, signs, stage or screen, the same people see it through.",
+    text: "We finish the design and produce it. It might be print, a sign, a stage or a screen.",
   },
   {
     title: "Launch",
@@ -133,6 +133,7 @@ export const workPage = {
   empty: {
     title: "We are still hanging the pictures.",
     text: "Our projects will be shown here soon. Until then, call us and we'll talk you through work like yours.",
+    kinds: "What we make",
   },
 } as const;
 

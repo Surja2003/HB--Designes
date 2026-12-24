@@ -22,5 +22,5 @@ export const illustrations = {
   intro:
     "Our digital portraits start the way everything here does, with a line. Then come the shadows, the skin and the light in the eyes.",
   empty:
-    "We are choosing which portraits to hang here. If you would like one drawn, tell us who it is for.",
+    "We are choosing which portraits to hang here. Would you like one drawn? Tell us who it is for.",
 } as const;

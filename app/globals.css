@@ -91,6 +91,8 @@
 :root,
 [data-surface="paper"] {
   --surface: var(--paper);
+  /* Empty, so the logo falls back to its own colours. */
+  --logo: initial;
   --fg: var(--ink);
   --fg-soft: var(--graphite);
   --rule: #c9c9c4;
@@ -105,6 +107,7 @@
 [data-surface="ink"],
 [data-surface="service"] {
   --surface: var(--slate);
+  --logo: #fff;
   --fg: #fff;
   --fg-soft: var(--silver);
   --rule: #6b7178;

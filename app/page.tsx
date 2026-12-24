@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { GraphiteLine } from "@/components/brand/graphite-line";
 import { Pencil } from "@/components/brand/pencil";
 import { Sketch, type SketchName } from "@/components/brand/sketch";
 import { ButtonLink } from "@/components/ui/button";
+import { darkOpeningId } from "@/lib/dark-opening";
 import { TextLink } from "@/components/ui/text-link";
 import { scenes, type SceneId } from "@/content/pages";
 import { homeHref, site } from "@/content/site";
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
   title: { absolute: `${site.name}, ${site.tagline}. Kolkata` },
   description: site.description,
 };
+
+/** Phones tint the bar above the page to match the dark opening. */
+export const viewport: Viewport = { themeColor: "#373c42" };
 
 const sketches: Partial<Record<SceneId, readonly SketchName[]>> = {
   line: ["pot"],
@@ -40,6 +44,7 @@ export default function LandingPage() {
   return (
     <>
       <section
+        id={darkOpeningId}
         data-surface="slate"
         className="relative overflow-hidden"
       >

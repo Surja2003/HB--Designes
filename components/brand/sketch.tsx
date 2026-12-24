@@ -25,6 +25,17 @@ const drawings = {
       "M108 145V156M132 145V156",
     ],
   },
+  portrait: {
+    wash: "M94 70C86 36 104 26 122 28C146 26 154 48 146 72C142 62 140 54 134 50C122 56 104 54 100 52C98 58 97 64 94 70Z",
+    lines: [
+      "M62 6H178V154H62Z",
+      "M94 70C86 36 104 26 122 28C146 26 154 48 146 72C142 62 140 54 134 50C122 56 104 54 100 52C98 58 97 64 94 70Z",
+      "M97 66C96 92 104 112 120 114C136 112 144 92 143 66",
+      "M105 71H114M126 71H135M108 79H112M128 79H132",
+      "M120 78V91H116M112 100C117 104 123 104 128 100",
+      "M112 113V122C98 126 86 132 82 154M128 113V122C142 126 154 132 158 154",
+    ],
+  },
   "branding-print": {
     wash: "M120 92 180 64V114L120 142Z",
     lines: [
@@ -100,7 +111,10 @@ const drawings = {
       "M184 78V136M184 126 164 152M184 126 204 152M184 136V152",
     ],
   },
-} as const satisfies Record<ServiceSlug | "mark" | "pot", Drawing>;
+} as const satisfies Record<
+  ServiceSlug | "mark" | "pot" | "portrait",
+  Drawing
+>;
 
 export type SketchName = keyof typeof drawings;
 

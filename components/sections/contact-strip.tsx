@@ -23,6 +23,13 @@ export function ContactStrip({
             <ButtonLink href={site.phone.href} icon="phone">
               Call {site.phone.display}
             </ButtonLink>
+            <ButtonLink
+              href={site.whatsapp.href}
+              icon="whatsapp"
+              look="secondary"
+            >
+              WhatsApp
+            </ButtonLink>
             <ButtonLink href={href} look="secondary">
               {label}
             </ButtonLink>

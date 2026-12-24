@@ -8,11 +8,11 @@ import { MobileMenu } from "./mobile-menu";
 import { NavLink } from "./nav-link";
 
 /** The bar itself. It takes its colours from the surface it sits on. */
-export function HeaderBar({ tone = "colour" }: { tone?: "colour" | "white" }) {
+export function HeaderBar() {
   return (
     <div className="wrap flex min-h-(--header-height) items-center justify-between gap-6">
       <Link href={homeHref} aria-label={`${site.name}, home`}>
-        <Logo tone={tone} height={54} />
+        <Logo height={54} />
       </Link>
 
       <nav aria-label="Main" className="hidden nav:block">

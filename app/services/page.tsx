@@ -17,7 +17,7 @@ export default function ServicesPage() {
     <>
       <PageHero
         headline="Six ways to make a mark."
-        intro="Take one, or let us join a few together. The same people look after all of them, so everything you put out looks and sounds like you."
+        intro="Take one, or let us join a few together, so everything you put out looks and sounds like you."
       />
       <ul>
         {services.map((service, index) => (

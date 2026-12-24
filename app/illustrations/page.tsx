@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Sketch } from "@/components/brand/sketch";
 import { PageHero } from "@/components/sections/page-hero";
 import { PortraitGallery } from "@/components/sections/portrait-gallery";
 import { ButtonLink } from "@/components/ui/button";
@@ -22,9 +23,15 @@ export default function IllustrationsPage() {
         {shown.length > 0 ? (
           <PortraitGallery portraits={shown} />
         ) : (
-          <p className="lead measure border-t border-rule pt-8">
-            {illustrations.empty}
-          </p>
+          <div className="grid-page items-center gap-y-8 border-t border-rule pt-10">
+            <p className="display-2 col-span-4 md:col-span-6">
+              {illustrations.empty}
+            </p>
+            <Sketch
+              name="portrait"
+              className="col-span-4 w-full md:col-span-6"
+            />
+          </div>
         )}
         <div className="mt-14 flex flex-wrap gap-3">
           <ButtonLink href="/contact?service=branding-print#enquiry" arrow>

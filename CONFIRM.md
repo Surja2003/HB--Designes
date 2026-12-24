@@ -94,3 +94,44 @@ them before launch.
       Designs works, so it should sound right to them.
 - [ ] **Privacy page.** `content/privacy.ts`. It describes what the site does with
       enquiries. Have someone who knows Indian data protection law check it.
+
+## Common questions: approve each answer
+
+These are on the service pages now. They describe how HB Designs works, so the
+client should approve or correct each one. The text is in `content/services.ts`.
+
+### Branding and print
+
+- [ ] **What do you need from me to start?** The name of the business, what it does, and where the design will be used. If you already have a logo or a card, bring it, even if you don't like it.
+- [ ] **Can you work with the logo I already have?** Yes. Send us the best file you have. If there is only a printed copy, bring that and we will look at what can be done.
+- [ ] **Can I order just one thing?** Yes. A single leaflet or a set of cards is a proper job. Tell us what you need and we'll take it from there.
+
+### Outdoor advertising
+
+- [ ] **What do you need from me to start?** The one thing you want people to remember, and the part of the city you have in mind. For a signboard, a photo of the shop front and rough measurements help a lot.
+- [ ] **Which kind of outdoor advertising suits me?** It depends on whether people come to you or pass by. A shop often starts with its signboard. A launch may need hoardings, banners or a mobile van. Call us and we'll talk it through.
+- [ ] **Can you match it to my print ads?** Yes. We design both, so the hoarding, the leaflet and the press ad can look like one campaign.
+
+### Media planning
+
+- [ ] **What do you need from me to start?** Who your customers are, what you are promoting, and what you would like to spend. If you have advertised before, tell us what worked and what didn't.
+- [ ] **Do I have to use every medium?** No. Sometimes one well-chosen place is enough. The plan should fit your customers, not a checklist.
+- [ ] **Do you make the ads as well as the plan?** Yes. We are a design agency first, so the plan and the ads are made together.
+
+### Event management
+
+- [ ] **What do you need from me to start?** The kind of event, a rough number of guests, and the date and place if you have them. If you don't, we can start from the idea.
+- [ ] **What kinds of event do you take on?** Cultural, public and corporate events. If you are not sure yours fits, call and describe it.
+- [ ] **Can you design the printed material too?** Yes. Invitations, posters, banners and backdrops are everyday work for us.
+
+### Web design
+
+- [ ] **What do you need from me to start?** Your logo, a list of what you offer, and any photos you like. A few websites you enjoy using, and why, are just as helpful.
+- [ ] **Can I start small and add to it later?** Yes. We design in parts, so new pages and sections fit in without starting again.
+- [ ] **I don't have good photos. Is that a problem?** No. We are photographers too, and we have our own studio, The Floor, in New Alipore.
+
+### Photography
+
+- [ ] **What do you need from me to start?** A list of what you want photographed and where the pictures will appear. For products, tell us the sizes and how many there are.
+- [ ] **Where do you shoot?** We have our own studio, The Floor, in New Alipore. If your subject can't come to us, tell us where it is and we'll talk about it.
+- [ ] **Can I rent the studio and bring my own photographer?** Yes. The Floor is for rent by the shift, for photography and for dance and theatre rehearsals.

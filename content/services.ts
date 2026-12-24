@@ -190,7 +190,7 @@ export const services: readonly Service[] = [
     intro: "We plan it, build it and stage it.",
     body: [
       "People remember how an event felt. They never see the running order, the cable under the carpet or the banner that had to be rehung. That part is our job.",
-      "We plan, produce and stage cultural, public and corporate events. It starts with a conversation about who is coming and what they should go home talking about. Then we work out the stage, the look and the order of things, and turn it all into a plan everyone can follow. Because we are also designers, the invitation, the backdrop and the signs at the gate can all come from the same hand and tell the same story.",
+      "We plan, produce and stage cultural, public and corporate events. It starts with a conversation about who is coming and what they should go home talking about. Then we work out the stage, the look and the order of things, and turn it all into a plan everyone can follow. Because we are also designers, the invitation, the backdrop and the signs at the gate can all come from us too, and tell the same story.",
     ],
     makes: [
       "Cultural events",

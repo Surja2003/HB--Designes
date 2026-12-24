@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import { Sketch } from "@/components/brand/sketch";
 import { PageHero } from "@/components/sections/page-hero";
 import { ProjectCard } from "@/components/sections/project-card";
 import { ButtonLink } from "@/components/ui/button";
 import { TextLink } from "@/components/ui/text-link";
 import { workPage } from "@/content/pages";
+import { services } from "@/content/services";
 import { enquiryHref, site } from "@/content/site";
 import { projects, projectTypes, type ProjectType } from "@/content/work";
 import { visibleFacts } from "@/lib/facts";
@@ -13,6 +16,54 @@ export const metadata: Metadata = {
   title: workPage.title,
   description: workPage.description,
 };
+
+/** Shown until the client has confirmed at least one project. */
+function NothingYet() {
+  return (
+    <>
+      <div className="grid-page gap-y-6 rounded-cut bg-wood p-6 md:p-10">
+        <h2 className="display-2 col-span-4 md:col-span-6">
+          {workPage.empty.title}
+        </h2>
+        <div className="col-span-4 md:col-span-6">
+          <p className="lead">{workPage.empty.text}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <ButtonLink href={site.phone.href} icon="phone">
+              Call {site.phone.display}
+            </ButtonLink>
+            <ButtonLink href={enquiryHref} look="secondary">
+              Start a project
+            </ButtonLink>
+          </div>
+        </div>
+      </div>
+
+      <h2 className="display-2 mt-16 md:mt-20">{workPage.empty.kinds}</h2>
+      <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 md:gap-y-14">
+        {services.map((service) => (
+          <li key={service.slug}>
+            <Link
+              href={service.href}
+              className="group block"
+              style={
+                {
+                  "--accent": `color-mix(in srgb, var(--${service.colour}) 28%, white)`,
+                } as CSSProperties
+              }
+            >
+              <span className="block border border-rule bg-white p-4 md:p-8">
+                <Sketch name={service.slug} className="w-full" />
+              </span>
+              <span className="display-3 mt-3 block text-[clamp(1rem,0.85rem+0.7vw,1.5rem)]! underline-offset-4 group-hover:underline">
+                {service.name}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 type Props = { searchParams: Promise<{ type?: string | string[] }> };
 
@@ -85,18 +136,7 @@ export default async function WorkPage({ searchParams }: Props) {
             </Link>
           </p>
         ) : (
-          <div className="border-t border-rule pt-10">
-            <h2 className="display-2">{workPage.empty.title}</h2>
-            <p className="lead measure mt-4">{workPage.empty.text}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href={site.phone.href} icon="phone">
-                Call {site.phone.display}
-              </ButtonLink>
-              <ButtonLink href={enquiryHref} look="secondary">
-                Start a project
-              </ButtonLink>
-            </div>
-          </div>
+          <NothingYet />
         )}
 
         <p className="mt-12">

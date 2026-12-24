@@ -1,15 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { sendBooking } from "@/app/actions/enquiry";
 import { ChoiceField, TextAreaField, TextField } from "@/components/ui/fields";
 import { StepperField } from "@/components/ui/stepper-field";
 import { formatRupees } from "@/content/floor";
-import { hoursRange } from "@/lib/enquiry";
+import { hoursRange, today } from "@/lib/enquiry";
 import { estimateRent } from "@/lib/estimate";
 import { Outcome, SendButtons, Trap } from "./form-parts";
 import { useEnquiry } from "./use-enquiry";
+
+/**
+ * The first date that can be picked. The page is built ahead of time, so this
+ * is read in the browser. Otherwise it would be stuck on the day of the build.
+ */
+function useToday(): string | undefined {
+  return useSyncExternalStore(
+    () => () => {},
+    today,
+    () => undefined,
+  );
+}
 
 type Rate = { id: string; use: string; perShift: number };
 
@@ -44,6 +56,8 @@ export function BookingForm({
   } = useEnquiry("booking", sendBooking, whatsapp);
   const [use, setUse] = useState(values.use || rates[0]?.id || "");
   const [hours, setHours] = useState(Number(values.hours) || shiftHours);
+
+  const earliest = useToday();
 
   const rate = rates.find(({ id }) => id === use) ?? rates[0];
   const extra = Math.max(0, hours - shiftHours);
@@ -141,6 +155,7 @@ export function BookingForm({
           label="Preferred date"
           name="date"
           type="date"
+          min={earliest}
           defaultValue={values.date}
           error={errors.date}
           required
