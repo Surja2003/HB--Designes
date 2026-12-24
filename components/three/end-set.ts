@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { between, holdPencil } from "./booth";
 import { aim } from "./light-rig";
+import { pagePaper } from "./paper-flood";
+import { beforeToneCurve } from "./tone";
 import { Ribbon } from "./ribbon";
 import type { Scenery, Shoot, Tone } from "./scenery";
 
@@ -29,6 +31,7 @@ export class EndSet implements Scenery {
   private readonly look = new THREE.Vector3();
   private readonly way = new THREE.Vector3();
   private readonly lean = new THREE.Vector3();
+  private readonly plain = { value: 0 };
   private readonly paper = new THREE.Color("#F6F3EC");
   private readonly morning = new THREE.Color("#FFFBF4");
 
@@ -37,8 +40,14 @@ export class EndSet implements Scenery {
     const material = new THREE.MeshStandardMaterial({ color: this.paper, roughness: 0.95, map: null });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uFibre = { value: shoot.fibre };
+      shader.uniforms.uPlain = this.plain;
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D uFibre;")
+        .replace("#include <common>", `#include <common>\nuniform sampler2D uFibre;\nuniform float uPlain;\n${beforeToneCurve}`)
+        // By the end it is exactly the page that follows.
+        .replace(
+          "#include <opaque_fragment>",
+          `outgoingLight = mix(outgoingLight, beforeShoulder(${pagePaper}), uPlain);\n#include <opaque_fragment>`,
+        )
         .replace(
           "#include <color_fragment>",
           /* glsl */ `#include <color_fragment>
@@ -85,7 +94,7 @@ export class EndSet implements Scenery {
     const rect = words?.rect;
     const known = rect !== undefined && rect.x > -1.5 && rect.z < 1.5;
     const left = known ? rect.x : -0.8;
-    const right = known ? Math.min(rect.z, left + 1.2) : 0.2;
+    const right = known ? Math.min(rect.z, left + 1.7) : 0.2;
     const bottom = known ? rect.y : -0.3;
     this.onPage(shoot, left, bottom - 0.035, this.from);
     this.onPage(shoot, right, bottom - 0.035, this.to);
@@ -113,10 +122,12 @@ export class EndSet implements Scenery {
 
     // A clean new morning: calm and almost without shadow.
     this.way.set(-0.3, 0.2, 1).normalize();
-    shoot.light.sun(this.look, this.way, 12, 2.2, this.morning, 0.14);
+    shoot.light.sun(this.look, this.way, 12, 2.2, this.morning, 0.14, 3.6);
     shoot.light.room(1, 1.15);
     shoot.light.backdrop(this.paper);
-    shoot.light.finish(0, 30, this.look, 0.1, 0.5);
+    const plain = between(share, 0.45, 0.85);
+    this.plain.value = plain;
+    shoot.light.finish(0, 30, this.look, 0.1 * (1 - plain), 0.5 * (1 - plain));
     return "light";
   }
 

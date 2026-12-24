@@ -306,7 +306,7 @@ export class ScreenSet implements Scenery {
       toStory([0, 0, 1], this.spot);
       this.way.set(-0.35, 0.25, 1).normalize();
       booth.ambient("#F3F4F6", "#F0EEEA", 1);
-      shoot.light.sun(this.spot, this.way, 12, 2.4, this.colour.set("#FFFFFF"), 0.32);
+      shoot.light.sun(this.spot, this.way, 12, 2.4, this.colour.set("#FFFFFF"), 0.32, 3.4);
       shoot.light.room(1, 1.3);
       shoot.light.backdrop(this.whiteRoom);
       shoot.light.finish(0, 20, this.spot, 0.12, 0.6);

@@ -69,7 +69,7 @@ export function HeaderShell({ children }: { children: ReactNode }) {
         dark || clear ? "border-transparent" : "border-rule"
       } ${
         // Over the 3D story there is only the picture behind the words.
-        clear ? "bg-transparent!" : ""
+        clear ? `header-veil ${story.tone === "dark" ? "header-veil-dark" : ""}` : ""
       } ${
         atTop ? "" : "transition-transform duration-300 ease-(--ease-out)"
       } ${

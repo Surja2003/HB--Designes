@@ -48,16 +48,39 @@ function bands(): THREE.CanvasTexture {
   return texture;
 }
 
-/** One simple figure: a body and a head, never anyone in particular. */
+/**
+ * One figure in the crowd, never anyone in particular: shoulders, a neck, a
+ * head, and two arms that hang from the shoulder so some of them can go up.
+ */
 function figure(detail: number): THREE.BufferGeometry {
-  const sides = detail > 0.6 ? 8 : 6;
-  const body = new THREE.CylinderGeometry(0.2, 0.27, 1.1, sides);
-  body.translate(0, 0.55, 0);
-  const head = new THREE.SphereGeometry(0.15, sides, Math.max(4, sides - 2));
-  head.translate(0, 1.32, 0);
-  const merged = mergeGeometries([body.toNonIndexed(), head.toNonIndexed()]);
-  body.dispose();
-  head.dispose();
+  const sides = detail > 0.6 ? 14 : 8;
+  const outline = [
+    [0.16, 0], [0.175, 0.5], [0.19, 0.72], [0.175, 0.86], [0.205, 1.02], [0.225, 1.14],
+    [0.2, 1.22], [0.11, 1.28], [0.055, 1.31], [0.052, 1.39],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const trunk = new THREE.LatheGeometry(outline, sides);
+  trunk.scale(1.05, 1, 0.66);
+  const head = new THREE.SphereGeometry(0.115, sides, Math.max(6, sides - 4));
+  head.scale(0.88, 1.16, 1);
+  head.translate(0, 1.5, 0.01);
+  const hair = new THREE.SphereGeometry(0.124, sides, Math.max(6, sides - 4), 0, Math.PI * 2, 0, 1.75);
+  hair.scale(0.92, 1.12, 1.04);
+  hair.rotateX(0.42);
+  hair.translate(0, 1.515, 0.018);
+  const arm = (side: number) => {
+    const made = new THREE.CapsuleGeometry(0.047, 0.5, 3, Math.max(5, sides - 6));
+    made.translate(side * 0.25, 0.88, 0);
+    return made;
+  };
+  const parts = [trunk, head, hair, arm(-1), arm(1)].map((part, i) => {
+    const loose = part.toNonIndexed();
+    part.dispose();
+    const which = new Float32Array(loose.getAttribute("position").count).fill(i < 3 ? 0 : i === 3 ? -1 : 1);
+    loose.setAttribute("aArm", new THREE.BufferAttribute(which, 1));
+    return loose;
+  });
+  const merged = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
   return merged;
 }
 
@@ -184,6 +207,9 @@ export class EventSet implements Scenery {
         uniform float uTime, uBeat;
         uniform vec3 uPointer;
         attribute float aSeed;
+        attribute float aArm;
+        varying vec3 vFace;
+        varying vec3 vLook;
         varying float vHigh;
         varying float vSeed;
         varying vec3 vAt;
@@ -191,11 +217,23 @@ export class EventSet implements Scenery {
           vec3 p = position;
           vec4 root = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           float near = exp(-pow(length(root.xz - uPointer.xy), 2.0) * 0.12) * step(uPointer.z, 10.0);
+          vec3 face = normal;
+          if (aArm != 0.0) {
+            // About one in three has their arms in the air, more on the beat.
+            float up = smoothstep(0.7, 0.78, fract(aSeed * 7.3 + aArm * 0.09) + 0.12 * uBeat + near * 0.6);
+            float swing = up * (2.55 + 0.22 * sin(uTime * 4.8 + aSeed * 9.0)) + 0.1;
+            float c = cos(swing * aArm), s = sin(swing * aArm);
+            vec2 from = vec2(aArm * 0.215, 1.15);
+            p.xy = from + mat2(c, s, -s, c) * (p.xy - from);
+            face.xy = mat2(c, s, -s, c) * face.xy;
+          }
           float sway = sin(uTime * 2.4 + aSeed * 6.28) * (0.08 + 0.1 * uBeat);
           p.x += sway * p.y * 0.4;
           // A little hop on the beat, and higher where the pointer is.
           p.y += max(0.0, sin(uTime * 4.8 + aSeed * 3.1)) * 0.12 * uBeat + near * 0.25 * smoothstep(0.9, 1.4, p.y);
           vec4 world = modelMatrix * instanceMatrix * vec4(p, 1.0);
+          vFace = normalize(mat3(instanceMatrix) * face);
+          vLook = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - (instanceMatrix * vec4(p, 1.0)).xyz;
           vHigh = p.y;
           vSeed = aSeed;
           vAt = (instanceMatrix * vec4(p, 1.0)).xyz;
@@ -204,17 +242,24 @@ export class EventSet implements Scenery {
       fragmentShader: /* glsl */ `
         uniform float uTime, uLight;
         uniform vec3 uTint, uTint2;
+        varying vec3 vFace;
+        varying vec3 vLook;
         varying float vHigh;
         varying float vSeed;
         varying vec3 vAt;
         void main() {
           // Dark shapes, rimmed on top by the stage, and swept by the beams.
-          vec3 base = vec3(0.035, 0.03, 0.045);
+          vec3 base = vec3(0.006, 0.006, 0.01);
           float sweep = 0.5 + 0.5 * sin(vAt.x * 0.45 + uTime * 1.3 + vAt.z * 0.12);
           vec3 tint = mix(uTint, uTint2, sweep);
           float top = smoothstep(0.7, 1.45, vHigh);
           float pass = smoothstep(0.75, 1.0, sin(vAt.x * 0.3 - uTime * 0.9 + vSeed));
-          vec3 colour = base + tint * (top * 0.32 + pass * 0.18) * uLight;
+          // The stage is in front of them, so its light wraps round their edges.
+          vec3 n = normalize(vFace);
+          float edge = pow(1.0 - abs(dot(n, normalize(vLook))), 2.2);
+          float towards = clamp(-n.z * 0.7 + 0.35 + n.y * 0.35, 0.0, 1.0);
+          vec3 cloth = mix(vec3(0.05), vec3(0.11, 0.09, 0.12), fract(vSeed * 13.7));
+          vec3 colour = base + (cloth * (0.05 + 0.12 * max(n.y, 0.0)) + tint * (edge * towards * 1.25 + top * 0.035 * max(0.0, 0.4 + n.y) + pass * 0.1 * towards)) * uLight;
           gl_FragColor = vec4(colour, 1.0);
           #include <colorspace_fragment>
         }`,

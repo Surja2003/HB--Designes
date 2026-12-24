@@ -17,17 +17,6 @@ export function HeaderBar() {
         <Logo height={54} />
       </Link>
 
-      {/* On the still page this link sits in the picture. Over the 3D story it
-          moves up here, clear of the pencil. */}
-      <OnlyDuringStory>
-        <Link
-          href={homeHref}
-          className="mr-auto whitespace-nowrap py-2 font-semibold underline decoration-(--btn-bg) decoration-2 underline-offset-4"
-        >
-          Skip to site
-        </Link>
-      </OnlyDuringStory>
-
       <nav aria-label="Main" className="hidden nav:block">
         <ul className="flex items-center gap-7">
           {mainNav.map((item) => (

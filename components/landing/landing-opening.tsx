@@ -1,15 +1,16 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { darkOpeningId } from "@/lib/dark-opening";
-import { builtTo, lowerTier, storyLength, type StartingTier } from "@/lib/story";
+import { builtTo, lowerTier, sceneAt, sceneRest, storyLength, type StartingTier, type StoryScene, type Tier } from "@/lib/story";
 import { pickTier, type Choice } from "./pick-tier";
 import { setLoaded, setStoryView } from "./story-store";
 import { StillBoundary } from "./still-boundary";
 
 const Stage = dynamic(() => import("@/components/three/stage"), { ssr: false });
+const FilmStage = dynamic(() => import("@/components/film/film-stage"), { ssr: false });
 
 const DebugPanel =
   process.env.NODE_ENV === "production"
@@ -57,14 +58,26 @@ export function LandingOpening({
   const [drawing, setDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
   const story = tier !== "still" && ready;
+  /** The recorded story has a picture up, so the live one can go. */
+  const [filmDrawn, setFilmDrawn] = useState(false);
+  const [liveTier, setLiveTier] = useState<Tier | null>(null);
+
+  /** Where the story's foot was on the screen just before that. */
+  const lastBottom = useRef(0);
+  /** The scene being read when the page changes shape, to find it again. */
+  const reading = useRef<StoryScene | "after" | null>(null);
 
   const fallBack = useCallback((why: string) => {
+    const element = section.current;
+    if (element?.dataset.story === "on") reading.current = placeInStory(element);
     setLoaded(1);
     console.info(`HB Designs: showing the still landing page because ${why}.`);
     setReason(why);
     setStoryView(null);
     setDrawn(false);
     setReady(false);
+    setFilmDrawn(false);
+    setLiveTier(null);
     setTier("still");
   }, []);
 
@@ -78,13 +91,16 @@ export function LandingOpening({
         const choice = startingTier();
         setReason(choice.reason);
         setTier(choice.tier);
+        if (choice.tier !== "film" && choice.tier !== "still") setLiveTier(choice.tier);
         // The still page is ready as it is. The story still has to build.
         setLoaded(choice.tier === "still" ? 1 : 0.4);
         // Says in the console why, so a still page never leaves anyone guessing.
         console.info(
           choice.tier === "still"
             ? `HB Designs: showing the still landing page because ${choice.reason}.`
-            : `HB Designs: 3D story at ${choice.tier} quality (${choice.reason}).`,
+            : choice.tier === "film"
+              ? `HB Designs: the recorded story, because ${choice.reason}.`
+              : `HB Designs: 3D story at ${choice.tier} quality (${choice.reason}).`,
         );
         setDebug(DebugPanel !== null && new URLSearchParams(window.location.search).has("debug"));
       };
@@ -104,36 +120,63 @@ export function LandingOpening({
     };
   }, [fallBack]);
 
-  // The section changes height when the story arrives or leaves. If the
-  // visitor is already further down, keep what they are reading in place.
-  const heightBefore = useRef<number | null>(null);
-  useEffect(() => {
+  // The section changes height when the story arrives or leaves. Whatever scene
+  // the visitor was reading, they are still reading it afterwards.
+  useLayoutEffect(() => {
     const element = section.current;
-    if (!element) return;
-    const height = element.offsetHeight;
-    const before = heightBefore.current;
-    heightBefore.current = height;
-    if (before === null || before === height) return;
-    const bottom = element.getBoundingClientRect().bottom;
-    if (bottom - (height - before) < 0) {
-      window.scrollBy({ top: height - before, behavior: "instant" });
-    } else if (window.scrollY > 0 && height < before) {
-      window.scrollTo({ top: 0, behavior: "instant" });
+    const place = reading.current;
+    reading.current = null;
+    if (!element || !place) return;
+    const top = element.getBoundingClientRect().top + window.scrollY;
+    if (place === "after") {
+      window.scrollBy({ top: element.getBoundingClientRect().bottom - lastBottom.current, behavior: "instant" });
+    } else if (story) {
+      const length = element.offsetHeight - window.innerHeight;
+      window.scrollTo({ top: top + (sceneRest(place) / builtTo) * length, behavior: "instant" });
+    } else {
+      const chapter = element.querySelector(`[data-chapter="${place}"]`);
+      window.scrollTo({ top: chapter ? chapter.getBoundingClientRect().top + window.scrollY : top, behavior: "instant" });
     }
   }, [story]);
-
-  const onFail = useCallback(() => fallBack("the 3D could not start"), [fallBack]);
+  // The live 3D failed, so the recorded story steps in.
+  const toFilm = useCallback((why: string) => {
+    console.info(`HB Designs: changing to the recorded story because ${why}.`);
+    setReason(why);
+    setTier("film");
+  }, []);
+  const onFail = useCallback(() => {
+    setLiveTier(null);
+    toFilm("the 3D could not start");
+  }, [toFilm]);
+  const onFilmFail = useCallback(() => fallBack("the recorded story could not load"), [fallBack]);
   const onReady = useCallback(() => {
+    const element = section.current;
+    if (element && element.dataset.story !== "on") {
+      reading.current = placeInStill(element);
+      lastBottom.current = element.getBoundingClientRect().bottom;
+    }
     setLoaded(1);
     setDrawn(true);
     setReady(true);
   }, []);
+  const onFilmReady = useCallback(() => {
+    onReady();
+    setFilmDrawn(true);
+    setLiveTier(null);
+  }, [onReady]);
   const onSlow = useCallback(
-    () => {
-      setReason("frames were slow for two seconds");
-      setTier((now) => (now === "still" ? now : lowerTier[now]));
+    (hopeless: boolean) => {
+      if (tier === "still" || tier === "film") return;
+      const next = hopeless ? "film" : lowerTier[tier];
+      if (next === "film") {
+        toFilm("this device cannot draw it live at 50 frames a second");
+      } else {
+        setReason(`frames were slow at ${tier}`);
+        setTier(next);
+        setLiveTier(next);
+      }
     },
-    [],
+    [tier, toFilm],
   );
 
   function toggleDrawing() {
@@ -142,14 +185,16 @@ export function LandingOpening({
     setDrawing(next);
   }
 
-  // Lost graphics: try once more from the beginning, then stay still.
+  // Lost graphics: try once more, then play the recorded story instead.
   const onLost = useCallback(() => {
-    if (attempt > 0) fallBack("the graphics were lost twice");
-    else {
+    if (attempt > 0) {
+      setLiveTier(null);
+      toFilm("the graphics were lost twice");
+    } else {
       setDrawn(false);
       setAttempt(1);
     }
-  }, [attempt, fallBack]);
+  }, [attempt, toFilm]);
 
   return (
     <div
@@ -165,24 +210,41 @@ export function LandingOpening({
         } as React.CSSProperties
       }
     >
+      {skip}
       <div className="story-stage" aria-hidden="true">
         {/* Stays where it is. The 3D is laid over it only once a frame has really
             been drawn, so a slow start never shows an empty screen. */}
         <div data-still-picture>{picture}</div>
-        {tier !== "still" ? (
+        {liveTier ? (
           <div
             className={`absolute inset-0 transition-opacity duration-500 ${drawn ? "" : "opacity-0"}`}
           >
             <StillBoundary key={attempt} onFail={onFail}>
               <Stage
                 key={attempt}
-                tier={tier}
+                tier={liveTier}
                 section={section}
                 controls={controls}
                 onReady={onReady}
                 onSlow={onSlow}
                 onLost={onLost}
                 onFail={onFail}
+                onDrawn={setHasDrawn}
+                onView={setStoryView}
+              />
+            </StillBoundary>
+          </div>
+        ) : null}
+        {tier === "film" ? (
+          <div
+            className={`absolute inset-0 transition-opacity duration-300 ${filmDrawn ? "" : "opacity-0"}`}
+          >
+            <StillBoundary onFail={onFilmFail}>
+              <FilmStage
+                section={section}
+                controls={controls}
+                onReady={onFilmReady}
+                onFail={onFilmFail}
                 onDrawn={setHasDrawn}
                 onView={setStoryView}
               />
@@ -234,9 +296,6 @@ export function LandingOpening({
         </div>
       ))}
 
-      <div className="story-skip wrap" data-surface="slate">
-        <div data-quiet>{skip}</div>
-      </div>
 
       {debug && DebugPanel ? (
         <DebugPanel tier={tier} reason={reason} running={story} section={section} />
@@ -248,7 +307,7 @@ export function LandingOpening({
 function startingTier(): Choice {
   if (process.env.NODE_ENV !== "production") {
     const asked = new URLSearchParams(window.location.search).get("tier");
-    if (asked === "high" || asked === "medium" || asked === "low" || asked === "lowest" || asked === "still") {
+    if (asked === "high" || asked === "medium" || asked === "low" || asked === "film" || asked === "still") {
       return { tier: asked, reason: "chosen in the address" };
     }
   }
@@ -257,4 +316,23 @@ function startingTier(): Choice {
   } catch {
     return { tier: "still", reason: "the graphics test failed" };
   }
+}
+
+/** The scene in the middle of the screen while the still page is showing. */
+function placeInStill(element: HTMLElement): StoryScene | "after" | null {
+  if (window.scrollY < window.innerHeight * 0.4) return null;
+  const middle = window.innerHeight / 2;
+  if (element.getBoundingClientRect().bottom < middle) return "after";
+  let found: StoryScene | null = null;
+  for (const chapter of element.querySelectorAll<HTMLElement>("[data-chapter]")) {
+    if (chapter.getBoundingClientRect().top < middle) found = chapter.dataset.chapter as StoryScene;
+  }
+  return found;
+}
+
+/** The scene the story is on, from how far it has been scrolled. */
+function placeInStory(element: HTMLElement): StoryScene | null {
+  const { top, height } = element.getBoundingClientRect();
+  const along = -top / Math.max(1, height - window.innerHeight);
+  return along < 0.02 ? null : sceneAt(Math.min(1, along) * builtTo);
 }

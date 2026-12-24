@@ -74,7 +74,7 @@ export default function Effects() {
     const shade = new N8AOPostPass(scene, camera, 4, 4);
     shade.configuration.aoRadius = 0.8;
     shade.configuration.distanceFalloff = 0.6;
-    shade.configuration.intensity = 1.8;
+    shade.configuration.intensity = 2.4;
     shade.configuration.halfRes = true;
     shade.setQualityMode("Low");
     made.addPass(new RenderPass(scene, camera));

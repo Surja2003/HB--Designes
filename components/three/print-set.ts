@@ -451,7 +451,7 @@ export class PrintSet implements Scenery {
     // Morning in the studio: bright, even, with soft shadows under each card.
     toStory([1.5, 0, 0], this.spot);
     booth.ambient("#DCE3EC", "#EEE4D6", 0.5);
-    shoot.light.sun(this.spot, this.tip.set(-0.5, -0.45, 0.95).normalize(), 13, 3.1, this.colour, 0.55);
+    shoot.light.sun(this.spot, this.tip.set(-0.5, -0.45, 0.95).normalize(), 13, 3.1, this.colour, 0.55, 3.4);
     shoot.light.room(1, lerp(0.85, 1.05, between(share, 0, 0.3)));
     shoot.light.backdrop(this.colour.set("#E9E5DD").lerp(pagePaper, this.white.value));
     this.colour.set("#FFF4E6");

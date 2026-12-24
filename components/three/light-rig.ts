@@ -18,12 +18,23 @@ export class StudioLight {
    * Places the one light that casts shadows, like a sun: far away, covering a
    * circle of the set.
    */
-  sun(target: THREE.Vector3, way: THREE.Vector3, radius: number, power: number, colour: THREE.Color, shade: number) {
+  sun(
+    target: THREE.Vector3,
+    way: THREE.Vector3,
+    radius: number,
+    power: number,
+    colour: THREE.Color,
+    shade: number,
+    /** Lets the light run on past the circle, so its edge is never in view. */
+    spill = 1,
+  ) {
     const { key } = this;
     const away = radius * 3.4;
     key.target.position.copy(target);
     key.position.copy(target).addScaledVector(way, away / way.length());
-    key.angle = Math.atan(radius / away);
+    key.angle = Math.min(1.4, Math.atan(radius / away) * spill);
+    // The shadow keeps to the circle, and so keeps its sharpness.
+    key.shadow.focus = 1 / spill;
     key.penumbra = 0.15;
     key.intensity = power;
     key.color.copy(colour);

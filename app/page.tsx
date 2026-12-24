@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { GraphiteLine } from "@/components/brand/graphite-line";
 import { Pencil } from "@/components/brand/pencil";
 import { Sketch, type SketchName } from "@/components/brand/sketch";
@@ -7,10 +6,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { LandingOpening } from "@/components/landing/landing-opening";
 import { RegistrationLoader } from "@/components/landing/registration-loader";
 import { SaveHoarding } from "@/components/landing/save-hoarding";
+import { HomeSections } from "@/components/sections/home-sections";
 import { TextLink } from "@/components/ui/text-link";
 import { drawingHint, scenes, type SceneId } from "@/content/pages";
-import { homeHref, site } from "@/content/site";
-import { builtScenes } from "@/lib/story";
+import { enquiryHref, site } from "@/content/site";
+import { builtScenes, siteId } from "@/lib/story";
 
 export const metadata: Metadata = {
   title: { absolute: `${site.name}, ${site.tagline}. Kolkata` },
@@ -35,6 +35,13 @@ const surfaces: Partial<Record<SceneId, string>> = {
   events: "ink",
 };
 
+/** Over the 3D it is the light in the picture that decides. */
+const storySurfaces: Partial<Record<SceneId, string>> = {
+  outdoor: "slate",
+  media: "slate",
+  events: "ink",
+};
+
 type Scene = (typeof scenes)[number];
 
 /** One scene as words and a drawing. */
@@ -42,6 +49,7 @@ function StillScene({ scene, index }: { scene: Scene; index: number }) {
   return (
     <section
       data-surface={surfaces[scene.id] ?? "paper"}
+      data-story-surface={storySurfaces[scene.id] ?? "paper"}
       className="py-16 md:py-28"
     >
       <div className="wrap grid-page items-center gap-y-10">
@@ -92,7 +100,7 @@ function StillScene({ scene, index }: { scene: Scene; index: number }) {
   );
 }
 
-/** Scene 8: the last words, and the two ways on. */
+/** Scene 8: the last words. The main site follows straight after them. */
 function EndScene({ scene }: { scene: Scene }) {
   return (
     <section data-surface="paper" className="pb-4 pt-20 md:pt-32">
@@ -105,8 +113,8 @@ function EndScene({ scene }: { scene: Scene }) {
           <GraphiteLine pencil className="mr-24 mt-28 max-w-4xl" />
         </div>
         <div className="end-buttons mt-10 flex flex-wrap gap-3">
-          <ButtonLink href={homeHref} arrow>
-            Enter the site
+          <ButtonLink href={enquiryHref} arrow>
+            Start a project
           </ButtonLink>
           <ButtonLink href={site.phone.href} icon="phone" look="secondary">
             Call {site.phone.display}
@@ -136,12 +144,13 @@ export default function LandingPage() {
       <RegistrationLoader />
       <LandingOpening
         skip={
-          <Link
-            href={homeHref}
-            className="block py-2 font-semibold underline decoration-pencil-yellow decoration-2 underline-offset-4"
+          // Only for the keyboard and screen readers. Everyone else scrolls.
+          <a
+            href={`#${siteId}`}
+            className="sr-only focus:not-sr-only focus:fixed! focus:left-4 focus:top-24 focus:z-50 focus:bg-ink focus:px-5 focus:py-3 focus:font-semibold focus:text-white"
           >
-            Skip to site
-          </Link>
+            Skip to the main site
+          </a>
         }
         words={
           <>
@@ -169,6 +178,11 @@ export default function LandingPage() {
       ))}
 
       {last && !builtScenes.some((id) => id === last.id) ? <EndScene scene={last} /> : null}
+
+      {/* The main site comes next by itself. There is no door to open. */}
+      <div id={siteId} tabIndex={-1} data-surface="paper" className="outline-none">
+        <HomeSections heading="h2" />
+      </div>
     </>
   );
 }

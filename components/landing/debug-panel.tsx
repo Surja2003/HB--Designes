@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { debugLink, frameStats } from "@/components/three/frame-stats";
 import { builtTo, type StartingTier } from "@/lib/story";
 
-const tiers = ["high", "medium", "low", "lowest", "still"] as const;
+const tiers = ["high", "medium", "low", "film", "still"] as const;
 
 /**
  * Open the page with ?debug. It is there even when the 3D is not, and says why.
@@ -42,7 +42,7 @@ export default function DebugPanel({
   }
 
   const status = running
-    ? "3D running"
+    ? tier === "film" ? "recorded story running" : "3D running"
     : tier === "still"
       ? "still version"
       : hidden
@@ -58,6 +58,7 @@ export default function DebugPanel({
     rows.push(
       ["progress", (debugLink.input?.progress ?? 0).toFixed(4)],
       ["frame", `${frameStats.ms.toFixed(1)} ms`],
+      ["frames a second", frameStats.ms > 0 ? Math.round(1000 / frameStats.ms) : 0],
       ["draw calls", frameStats.calls],
       ["triangles", frameStats.triangles.toLocaleString("en-IN")],
       ["textures", frameStats.textures],

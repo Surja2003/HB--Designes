@@ -7,7 +7,7 @@ import { focus as lens } from "./focus";
 import { LinePath, potCentre, ringRadius, type LineState } from "./line-path";
 import { StudioLight, aim } from "./light-rig";
 import { toStory } from "./street/street";
-import { logo } from "@/content/logo";
+import { stampLogo } from "@/components/landing/stamp-logo";
 import type { Scenery, Shoot, Tone } from "./scenery";
 import { EndSet } from "./end-set";
 import { EventSet } from "./event-set";
@@ -20,31 +20,15 @@ import { Pot } from "./pot";
 import { potRadius } from "./pot-shape";
 import { SlateSheet } from "./slate-sheet";
 import { StoryLine } from "./story-line";
-import { Drawing, StrokeTexture } from "./strokes";
+import type { TrailPoint } from "@/components/landing/visitors-hand";
+import type { Drawing } from "./drawing";
+import { StrokeTexture } from "./strokes";
 import { LightMix, panelEnvironment } from "./studio-light";
 import { paperTexture } from "./textures";
 import { buildTimeline, startingValues } from "./timeline";
 import { follow, type Track } from "./track";
 
-export type TrailPoint = {
-  x: number;
-  y: number;
-  /** Milliseconds, from the event itself. */
-  at: number;
-  /** 0 to 1: how hard the hand presses, before speed is taken into account. */
-  weight: number;
-  /** The first point of a new stroke. */
-  starts: boolean;
-};
-
-export type WordsBox = {
-  /** Left, bottom, right and top, from -1 to 1. Nothing may pass behind it. */
-  quiet: THREE.Vector4;
-  /** How far down the canvas it starts, in pixels. */
-  top: number;
-  /** The headline's own box, left, bottom, right and top, from -1 to 1. */
-  rect: THREE.Vector4;
-};
+export type WordsBox = { quiet: THREE.Vector4; top: number; rect: THREE.Vector4 };
 
 /** What the page tells the picture on each frame. */
 export type Input = {
@@ -289,11 +273,13 @@ export class World {
   }
 
   private strokeSize = 1024;
+  private rich = false;
 
   /** Applies what a tier may spend. Safe to call while running. */
   setTier(tier: Tier) {
     const { shadowMap, strokeMap } = tierSettings[tier];
     this.strokeSize = strokeMap;
+    this.rich = tier === "high";
     const { shadow } = this.key;
     // Whether the light casts at all is settled at the start. Changing it later
     // would rebuild every shader and freeze the page, so a drop to Low only
@@ -510,6 +496,7 @@ export class World {
       renderer, camera, light, pencil, drawing, values, size, input,
       fibre: this.paper,
       settings: this.settings,
+      rich: this.rich,
       gaze: this.gaze.value,
     };
   }
@@ -775,6 +762,7 @@ export class World {
       camera.far = 40;
       camera.updateProjectionMatrix();
     }
+    key.shadow.focus = 1;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
     key.shadow.intensity = this.shadows ? 1 - day : 0;
@@ -909,23 +897,7 @@ export class World {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(picture, 0, 0, width, height);
-    // The logo, small, on a white card in the bottom right corner.
-    const across = width * 0.13;
-    const scale = across / logo.viewBox.width;
-    const tall = logo.viewBox.height * scale;
-    const pad = across * 0.18;
-    const x = width - across - pad * 2.6;
-    const y = height - tall - pad * 2.6;
-    ctx.fillStyle = "rgba(250,250,247,0.94)";
-    ctx.fillRect(x - pad, y - pad, across + pad * 2, tall + pad * 2);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = logo.colours.mark;
-    ctx.fill(new Path2D(logo.mark), "evenodd");
-    ctx.fillStyle = logo.colours.word;
-    ctx.fill(new Path2D(logo.word));
-    ctx.restore();
+    stampLogo(ctx, width, height);
     return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   }
 

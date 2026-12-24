@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import type { StoryScene, TierSettings } from "@/lib/story";
 import type { StudioLight } from "./light-rig";
 import type { Pencil } from "./pencil";
-import type { Drawing } from "./strokes";
+import type { Drawing } from "./drawing";
 import type { StoryValues } from "./timeline";
 import type { Input } from "./world";
 
@@ -20,6 +20,8 @@ export type Shoot = {
   readonly values: StoryValues;
   readonly input: Input;
   readonly settings: TierSettings;
+  /** Running on High right now. */
+  readonly rich: boolean;
   readonly size: { width: number; height: number };
   /** The visitor's pointer, smoothed, as an angle. */
   readonly gaze: THREE.Vector3;

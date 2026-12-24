@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import type { TierSettings } from "@/lib/story";
 import { CastShadow } from "../cast-shadow";
 import { follow, type Track } from "../track";
@@ -148,6 +149,8 @@ export type StreetMoment = {
   time: number;
   /** Seconds since the balloon was last touched. */
   touched: number;
+  /** The device can afford the reflections. */
+  rich: boolean;
 };
 
 /** Scene 4: a pop-up book of a Kolkata street, and the hoarding above it. */
@@ -162,6 +165,8 @@ export class Street {
   private readonly board: Board;
   private readonly card = printedPaper(this.uniforms);
   private readonly cardShadow = paperShadow(this.uniforms);
+  /** The wet road, which gives the street back on the High tier. */
+  private readonly mirror: Reflector | null = null;
   private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly movers: Mover[] = [];
   private readonly people: { body: THREE.Mesh; head: THREE.Mesh; neck: number }[] = [];
@@ -170,6 +175,7 @@ export class Street {
   private readonly shades: Spots;
   private readonly shine: Spots;
   private readonly bin: { dispose(): void }[] = [];
+  private mirrors: THREE.Object3D["onBeforeRender"] | null = null;
   private readonly lampColour = new THREE.Color("#FFD79A");
   private readonly tramColour = new THREE.Color("#FFE9BE");
   private readonly lit = new Array<number>(lampCount).fill(0);
@@ -204,10 +210,25 @@ export class Street {
     const block = this.add(kit.build(), this.card, true);
     block.customDepthMaterial = this.cardShadow;
 
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(260, 200),
-      groundPaper(this.uniforms, { road: plan.road, pavement: plan.pavement, cross: plan.cross, rails: plan.rails }),
-    );
+    const sheet = new THREE.PlaneGeometry(260, 200);
+    const tar = groundPaper(this.uniforms, { road: plan.road, pavement: plan.pavement, cross: plan.cross, rails: plan.rails });
+    let ground: THREE.Mesh<THREE.PlaneGeometry, THREE.Material>;
+    if (detail >= 1) {
+      // Borrowed for the way it looks from under the road. The road's own
+      // surface decides how much of that is seen.
+      const mirror = new Reflector(sheet, { textureWidth: 1024, textureHeight: 1024, clipBias: 0.002 });
+      const own = mirror.material as THREE.ShaderMaterial;
+      this.uniforms.uMirror.value = mirror.getRenderTarget().texture;
+      this.uniforms.uMirrorAt.value = own.uniforms.textureMatrix?.value as THREE.Matrix4;
+      own.dispose();
+      mirror.material = tar;
+      this.mirror = mirror;
+      this.mirrors = mirror.onBeforeRender;
+      this.bin.push({ dispose: () => mirror.getRenderTarget().dispose() });
+      ground = mirror as unknown as typeof ground;
+    } else {
+      ground = new THREE.Mesh(sheet, tar);
+    }
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.bin.push(ground.geometry, ground.material);
@@ -292,8 +313,14 @@ export class Street {
     return mesh;
   }
 
-  update(values: StoryValues, { share, time, touched }: StreetMoment, eye: THREE.Vector3) {
+  update(values: StoryValues, { share, time, touched, rich }: StreetMoment, eye: THREE.Vector3) {
     const { uniforms: u, plan } = this;
+    // After a drop from High, the second look at the street is no longer made.
+    const mirrored = rich && this.mirror !== null && values.page < 0.98;
+    if (this.mirror) this.mirror.onBeforeRender = mirrored && this.mirrors ? this.mirrors : () => {};
+    u.uMirrored.value = mirrored ? 1 : 0;
+    u.uWet.value = lerp(0.75, 1, values.dusk) * (1 - values.page);
+    u.uSun.value.copy(golden.sun).multiplyScalar((1 - values.dusk) * (1 - values.page));
     const evening = values.dusk;
     u.uStand.value = values.stand;
     u.uPage.value = values.page;
@@ -304,14 +331,14 @@ export class Street {
     shared("bounce", u.uBounce.value);
     shared("haze", u.uHaze.value);
     u.uHazeAmount.value = lerp(0.6, 0.5, evening) * (1 - values.page);
-    const paint = this.sky.material.uniforms as Record<string, { value: THREE.Color & number }>;
+    const paint = this.sky.material.uniforms as Record<string, { value: number }>;
     for (const [name, key] of [["uLow", "low"], ["uMiddle", "middle"], ["uHigh", "high"]] as const) {
-      paint[name]?.value
+      u[name].value
         .copy(golden[key])
         .lerp(ember[key], smoothstep(evening, 0, 0.5))
         .lerp(dusk[key], smoothstep(evening, 0.4, 1));
     }
-    if (paint.uStars) (paint.uStars as { value: number }).value = smoothstep(evening, 0.72, 1);
+    if (paint.uStars) paint.uStars.value = smoothstep(evening, 0.72, 1);
     this.sky.position.copy(eye);
 
     // The board arrives with its frame.

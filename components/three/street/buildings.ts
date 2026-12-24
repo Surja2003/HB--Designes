@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cutEdge, opening, polygon, sheet, type PaperKit } from "./paper-kit";
+import { cutEdge, gloss, opening, polygon, sheet, type PaperKit } from "./paper-kit";
 
 export type Building = {
   /** The middle of its front, on the ground: x and z. */
@@ -159,7 +159,9 @@ export function buildHouse(kit: PaperKit, plan: Building, detail: number, seed: 
     const l = x - windowWide / 2;
     const r = x + windowWide / 2;
     const glow = roll() < 0.76 ? { at: roll() * 0.92, power: 0.5 + roll() * 0.42 } : undefined;
-    kit.quad([l, y, 0.03], [r, y, 0.03], [r, y + windowHigh, 0.03], [l, y + windowHigh, 0.03], "#41494B", glow);
+    kit.shine = gloss.glass;
+    kit.quad([l, y, 0.03], [r, y, 0.03], [r, y + windowHigh, 0.03], [l, y + windowHigh, 0.03], "#2A3236", glow);
+    kit.shine = gloss.card;
     kit.box(x, y, 0.06, 0.05, windowHigh, 0.05, trim);
     kit.box(x, y + windowHigh * 0.6, 0.06, windowWide, 0.05, 0.05, trim);
     kit.box(x, y - 0.12, card + 0.07, windowWide + 0.26, 0.11, 0.22, trim, { edge: cutEdge });

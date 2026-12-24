@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { opening, PaperKit, polygon, sheet, standing, type Fold } from "./paper-kit";
+import { body, headlamp, wheel, type Part } from "./coachwork";
+import { gloss, PaperKit, polygon, sheet, standing, type Fold } from "./paper-kit";
 import { picture } from "./buildings";
 
 /** A shape with a side view, pushed out to a width. Good for anything on wheels. */
@@ -10,77 +11,109 @@ function profile(kit: PaperKit, points: readonly (readonly [number, number])[], 
   );
 }
 
-/** Glass laid on a sloping piece of the outline. Points are [z, y]. */
-function pane(kit: PaperKit, a: readonly [number, number], b: readonly [number, number], half: number, colour: string, out = 0.015, glow?: { at: number; power: number }) {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const nz = (b[1] - a[1]) / len;
-  const ny = -(b[0] - a[0]) / len;
-  const p = (q: readonly [number, number], x: number) => [x, q[1] + ny * out, q[0] + nz * out] as const;
-  kit.quad(p(a, -half), p(a, half), p(b, half), p(b, -half), colour, glow);
-}
-
-function wheel(kit: PaperKit, x: number, z: number, r: number, wide: number) {
-  kit.within([x, r, z], [0, 0, Math.PI / 2], () => {
-    kit.drum(0, -wide / 2, 0, r, wide, "#26282B", 14, r, "#26282B");
-    kit.drum(0, wide / 2, 0, r * 0.56, 0.02, "#CFC9BC", 10);
-    kit.within([0, 0, 0], [0, Math.PI, 0], () => kit.drum(0, wide / 2, 0, r * 0.56, 0.02, "#CFC9BC", 10));
-  });
-}
-
 /** Built with its nose towards us (+z). */
 export function taxi(): THREE.BufferGeometry {
   const kit = new PaperKit();
-  const yellow = "#EFC02A";
+  const paint = { colour: "#F2B90F", shine: gloss.paint };
+  const glass = { colour: "#1E272B", shine: gloss.glass };
   // The round-shouldered saloon that Kolkata's yellow taxis are known for.
-  profile(kit, [
-    [-2.02, 0.42], [2.05, 0.42], [2.12, 0.78], [2.02, 1.08], [1.72, 1.2], [0.92, 1.28],
-    [-1.18, 1.28], [-1.78, 1.18], [-2.06, 0.98], [-2.12, 0.66],
-  ], 0.82, yellow);
-  profile(kit, [
-    [0.98, 1.26], [0.42, 1.82], [0.08, 1.93], [-0.66, 1.93], [-0.98, 1.8], [-1.44, 1.26],
-  ], 0.7, yellow);
-  const glass = "#39464C";
-  pane(kit, [0.93, 1.33], [0.47, 1.79], 0.6, glass);
-  pane(kit, [-1.02, 1.74], [-1.38, 1.32], 0.56, glass);
-  for (const s of [-1, 1]) {
-    kit.within([s * 0.705, 0, 0], [(s * Math.PI) / 2, 0, 0], () => {
-      const m = -s;
-      kit.card(polygon([[m * 0.78, 1.33], [m * 0.36, 1.76], [m * -0.12, 1.8], [m * -0.12, 1.33]]), 0, 0.012, glass, glass);
-      kit.card(polygon([[m * -0.2, 1.33], [m * -0.2, 1.8], [m * -0.84, 1.76], [m * -1.2, 1.33]]), 0, 0.012, glass, glass);
-    });
-    kit.box(s * 0.825, 0.78, 0, 0.02, 0.05, 3.7, "#2C2E30");
-    for (const z of [1.28, -1.26]) wheel(kit, s * 0.72, z, 0.37, 0.24);
-    kit.within([s * 0.56, 0.86, 2.06], [0, Math.PI / 2, 0], () => kit.drum(0, 0, 0, 0.16, 0.06, "#E8E0CC", 12, 0.15, "#FFF6DC"));
-    kit.quad([s * 0.56 - 0.13, 0.74, 2.135], [s * 0.56 + 0.13, 0.74, 2.135], [s * 0.56 + 0.13, 0.98, 2.135], [s * 0.56 - 0.13, 0.98, 2.135], "#FFF6DC", { at: 0.12, power: 1.5 });
-    kit.box(s * 0.62, 0.72, -2.1, 0.2, 0.2, 0.05, "#B5231C", { glow: { at: 0.12, power: 0.32 } });
+  body(kit, [
+    { y: 0.3, half: 0.74, nose: 1.98, tail: -1.98, corner: 0.34, bulge: 0.05 },
+    { y: 0.42, half: 0.84, nose: 2.1, tail: -2.1, corner: 0.42, bulge: 0.08 },
+    { y: 0.62, half: 0.885, nose: 2.15, tail: -2.16, corner: 0.46, bulge: 0.09 },
+    { y: 0.82, half: 0.885, nose: 2.14, tail: -2.15, corner: 0.48, bulge: 0.09 },
+    { y: 0.98, half: 0.85, nose: 2.06, tail: -2.06, corner: 0.5, bulge: 0.08 },
+    { y: 1.08, half: 0.78, nose: 1.92, tail: -1.9, corner: 0.5, bulge: 0.07 },
+    { y: 1.16, half: 0.66, nose: 1.72, tail: -1.72, corner: 0.48, bulge: 0.06 },
+    { y: 1.22, half: 0.46, nose: 1.4, tail: -1.5, corner: 0.4 },
+    { y: 1.24, half: 0.1, nose: 0.9, tail: -1.1, corner: 0.09 },
+  ], [0, 0.2, 0.4, 0.6, 0.8, 1], () => paint);
+  // The cabin: glass between posts, under a domed roof.
+  const post = (part: Part, stop: number) =>
+    part === "noseCorner" ? stop >= 1 : part === "tailCorner" ? true : part === "side" ? stop % 2 === 0 : false;
+  body(kit, [
+    { y: 1.1, half: 0.76, nose: 1.02, tail: -1.36, corner: 0.3, bulge: 0.05 },
+    { y: 1.27, half: 0.745, nose: 0.93, tail: -1.3, corner: 0.3, bulge: 0.05 },
+    { y: 1.5, half: 0.7, nose: 0.68, tail: -1.14, corner: 0.3, bulge: 0.05 },
+    { y: 1.71, half: 0.645, nose: 0.46, tail: -0.98, corner: 0.3, bulge: 0.04 },
+    { y: 1.8, half: 0.6, nose: 0.36, tail: -0.9, corner: 0.3, bulge: 0.03 },
+    { y: 1.87, half: 0.5, nose: 0.22, tail: -0.78, corner: 0.28 },
+    { y: 1.905, half: 0.32, nose: 0.02, tail: -0.58, corner: 0.2 },
+    { y: 1.915, half: 0.06, nose: -0.2, tail: -0.34, corner: 0.05 },
+  ], [0, 0.06, 0.46, 0.54, 0.92, 1], (band, part, stop) => (band === 1 || band === 2) && !post(part, stop) ? glass : paint);
+  for (const s of [-1, 1] as const) {
+    // Arches first, so the wheels sit in shadow.
+    for (const z of [1.28, -1.26]) {
+      kit.within([s * 0.872, 0.4, z], [(s * Math.PI) / 2, 0, 0], () => {
+        const arch = new THREE.Shape();
+        arch.absarc(0, 0, 0.45, 0, Math.PI, false);
+        arch.lineTo(-0.45, -0.1);
+        arch.lineTo(0.45, -0.1);
+        kit.card(arch, 0, 0.02, "#141517", "#141517", 16);
+      });
+      wheel(kit, s * 0.8, z, 0.36, 0.24, s);
+    }
+    kit.shine = gloss.chrome;
+    // A trim line, door handles and the wing mirror.
+    kit.box(s * 0.888, 0.8, -0.02, 0.014, 0.03, 3.1, "#C9CDCF");
+    for (const z of [0.12, -0.72]) kit.box(s * 0.875, 0.98, z, 0.03, 0.03, 0.15, "#C9CDCF");
+    kit.box(s * 0.86, 1.2, 0.84, 0.16, 0.09, 0.05, "#C9CDCF");
+    kit.shine = gloss.card;
+    headlamp(kit, s * 0.6, 0.86, 2.13, 0.14);
+    kit.shine = gloss.glass;
+    kit.within([s * 0.6, 0.62, 2.17], [0, Math.PI / 2, 0], () => kit.drum(0, 0, 0, 0.055, 0.04, "#E58A1F", 12, 0.045));
+    kit.within([s * 0.6, 0.84, -2.16], [0, -Math.PI / 2, 0], () => kit.drum(0, 0, 0, 0.1, 0.05, "#B5140F", 16, 0.085, "#D3201A", { at: 0.12, power: 0.45 }));
+    kit.shine = gloss.card;
   }
-  // Grille, bumpers and the light on the roof.
-  for (let i = 0; i < 5; i++) kit.box(0, 0.66 + i * 0.07, 2.1, 0.74, 0.03, 0.08, i % 2 ? "#E9E4D8" : "#5A5E60");
-  kit.box(0, 0.4, 2.14, 1.66, 0.14, 0.12, "#D8D2C4");
-  kit.box(0, 0.4, -2.12, 1.66, 0.14, 0.12, "#D8D2C4");
-  kit.box(0, 1.92, -0.2, 0.46, 0.2, 0.2, "#F5EBD2", { glow: { at: 0.2, power: 0.55 } });
+  // The wide grille, bumpers, plates and the light on the roof.
+  kit.shine = gloss.chrome;
+  kit.box(0, 0.56, 2.2, 0.72, 0.3, 0.05, "#D9DCDE");
+  kit.shine = gloss.rubber;
+  for (let i = 0; i < 4; i++) kit.box(0, 0.585 + i * 0.066, 2.215, 0.66, 0.036, 0.035, "#17191B");
+  kit.shine = gloss.chrome;
+  for (const s of [-1, 1]) {
+    kit.box(0, 0.34, s * 2.26, 1.66, 0.13, 0.1, "#D9DCDE");
+    for (const x of [-0.42, 0.42]) kit.box(x, 0.3, s * 2.3, 0.09, 0.24, 0.09, "#D9DCDE");
+  }
+  kit.shine = gloss.paint;
+  kit.box(0, 0.5, -2.27, 0.52, 0.14, 0.03, "#F3D34A");
+  kit.shine = gloss.glass;
+  kit.box(0, 1.9, -0.2, 0.44, 0.15, 0.17, "#F8F1DC", { glow: { at: 0.2, power: 0.6 } });
   return kit.build();
 }
 
 /** Nose towards us. A small lorry whose whole job is the panel it carries. */
 export function van(): THREE.BufferGeometry {
   const kit = new PaperKit();
-  const body = "#E9E3D5";
-  profile(kit, [[1.05, 0.5], [2.7, 0.5], [2.78, 1.15], [2.6, 1.32], [2.28, 2.16], [1.05, 2.16]], 0.86, body);
-  pane(kit, [2.58, 1.38], [2.31, 2.08], 0.74, "#39464C");
-  kit.box(0, 0.5, -0.9, 1.6, 0.24, 3.8, "#4A5058");
+  const paint = { colour: "#E6E4DE", shine: gloss.paint };
+  const glass = { colour: "#1E272B", shine: gloss.glass };
+  body(kit, [
+    { y: 0.42, half: 0.82, nose: 2.72, tail: 1.02, corner: 0.2, bulge: 0.04 },
+    { y: 0.6, half: 0.88, nose: 2.82, tail: 1, corner: 0.24, bulge: 0.06 },
+    { y: 1.05, half: 0.89, nose: 2.82, tail: 1, corner: 0.26, bulge: 0.06 },
+    { y: 1.34, half: 0.875, nose: 2.72, tail: 1, corner: 0.26, bulge: 0.06 },
+    { y: 1.7, half: 0.85, nose: 2.52, tail: 1, corner: 0.24, bulge: 0.05 },
+    { y: 2.06, half: 0.81, nose: 2.32, tail: 1.02, corner: 0.24, bulge: 0.05 },
+    { y: 2.17, half: 0.74, nose: 2.2, tail: 1.08, corner: 0.22 },
+    { y: 2.23, half: 0.5, nose: 1.96, tail: 1.3, corner: 0.16 },
+    { y: 2.24, half: 0.06, nose: 1.66, tail: 1.58, corner: 0.03 },
+  ], [0, 0.08, 0.86, 1], (band, part, stop) =>
+    (band === 3 || band === 4) && (part === "nose" || (part === "noseCorner" && stop < 1) || (part === "side" && stop === 1)) ? glass : paint);
+  kit.shine = gloss.rubber;
+  kit.box(0, 0.5, -0.9, 1.6, 0.24, 3.8, "#2B2E31");
   const red = "#E12129";
-  for (const s of [-1, 1]) {
-    for (const z of [1.86, -1.7]) wheel(kit, s * 0.74, z, 0.44, 0.26);
-    kit.quad([s * 0.6 - 0.14, 0.72, 2.775], [s * 0.6 + 0.14, 0.72, 2.775], [s * 0.6 + 0.14, 0.94, 2.79], [s * 0.6 - 0.14, 0.94, 2.79], "#FFF6DC", { at: 0.1, power: 1.5 });
-    kit.within([s * 0.865, 0, 1.75], [(s * Math.PI) / 2, 0, 0], () =>
-      kit.card(sheet(-0.42, 1.32, 0.84, 0.68), 0, 0.012, "#39464C", "#39464C"),
-    );
+  for (const s of [-1, 1] as const) {
+    for (const z of [1.9, -1.7]) wheel(kit, s * 0.76, z, 0.42, 0.28, s);
+    headlamp(kit, s * 0.6, 0.86, 2.83, 0.13);
+    kit.shine = gloss.card;
     // The panel: a pencil, drawn large.
     kit.within([s * 0.2, 0, -0.9], [(s * Math.PI) / 2, 0, 0], () => {
+      kit.shine = gloss.paint * 0.6;
       kit.card(sheet(-1.92, 0.86, 3.84, 2.24), 0, 0.08, "#FAFAF7");
-      kit.box(0, 0.74, 0.05, 4, 0.14, 0.2, "#4A5058");
-      kit.box(0, 3.06, 0.05, 4, 0.14, 0.2, "#4A5058");
+      kit.shine = gloss.rubber;
+      kit.box(0, 0.74, 0.05, 4, 0.14, 0.2, "#3A3F44");
+      kit.box(0, 3.06, 0.05, 4, 0.14, 0.2, "#3A3F44");
+      kit.shine = gloss.card;
       kit.within([0, 1.98, 0.08], [0, 0, 0.32], () => {
         kit.card(polygon([[-1.42, 0], [-1.2, 0.09], [-1.2, -0.09]]), 0, 0.02, "#24282D", "#24282D");
         kit.card(polygon([[-1.2, 0.09], [-0.78, 0.27], [-0.78, -0.27], [-1.2, -0.09]]), 0, 0.02, "#EDC393", "#EDC393");
@@ -92,9 +125,11 @@ export function van(): THREE.BufferGeometry {
     });
   }
   // Seen from the front and the back, the panels make an A.
-  kit.box(0, 0.74, 1.0, 0.6, 2.4, 0.06, "#4A5058");
-  kit.box(0, 0.74, -2.8, 0.6, 2.4, 0.06, "#4A5058");
-  kit.box(0, 0.48, 2.8, 1.72, 0.16, 0.12, "#5A5E60");
+  kit.shine = gloss.rubber;
+  kit.box(0, 0.74, 1.0, 0.6, 2.4, 0.06, "#3A3F44");
+  kit.box(0, 0.74, -2.8, 0.6, 2.4, 0.06, "#3A3F44");
+  kit.shine = gloss.chrome;
+  kit.box(0, 0.42, 2.88, 1.7, 0.15, 0.1, "#A9AEB2");
   return kit.build();
 }
 
@@ -102,86 +137,119 @@ export function van(): THREE.BufferGeometry {
 export function tram(detail: number): THREE.BufferGeometry {
   const kit = new PaperKit();
   const long = 9.4;
-  const half = 1.14;
-  const cream = "#F0E2C0";
-  const green = "#2F6B5B";
-  for (const end of [1, -1]) {
-    kit.within([0, 0, (end * long) / 2], [end > 0 ? 0 : Math.PI, 0, 0], () => {
-      const front = new THREE.Shape();
-      front.moveTo(-half, 0.5);
-      front.lineTo(half, 0.5);
-      front.lineTo(half, 2.72);
-      front.quadraticCurveTo(half * 0.7, 3.24, 0, 3.26);
-      front.quadraticCurveTo(-half * 0.7, 3.24, -half, 2.72);
-      front.closePath();
-      for (const x of [-0.7, 0, 0.7]) front.holes.push(opening(x, 1.66, x === 0 ? 0.68 : 0.5, 0.9, false));
-      kit.card(front, 0, 0.14, cream);
-      kit.card(sheet(-half, 0.5, half * 2, 0.98), 0.14, 0.03, green, "#E9DFC6");
-      kit.quad([-half * 0.94, 1.6, 0.03], [half * 0.94, 1.6, 0.03], [half * 0.94, 2.62, 0.03], [-half * 0.94, 2.62, 0.03], "#3B4648", { at: 0.05, power: 0.75 });
-      kit.within([0, 1.06, 0.17], [0, Math.PI / 2, 0], () => kit.drum(0, 0, 0, 0.2, 0.07, "#D8D2C4", 14, 0.18, "#FFF6DC"));
-      kit.quad([-0.15, 0.91, 0.246], [0.15, 0.91, 0.246], [0.15, 1.21, 0.246], [-0.15, 1.21, 0.246], "#FFF6DC", { at: 0.03, power: end > 0 ? 1.7 : 0.1 });
+  const end = long / 2;
+  const cream = { colour: "#EBDCB4", shine: gloss.paint * 0.7 };
+  const green = { colour: "#1F5A49", shine: gloss.paint };
+  const line = { colour: "#E8BE2B", shine: gloss.paint };
+  const roof = { colour: "#B9AB86", shine: gloss.rubber };
+  const windows = 9;
+  // Posts are thin, windows are wide, all along the side.
+  const stops: number[] = [];
+  for (let i = 0; i < windows; i++) stops.push(i / windows, (i + 0.14) / windows);
+  stops.push(1);
+  body(kit, [
+    { y: 0.42, half: 1.06, nose: end - 0.12, tail: -end + 0.12, corner: 0.42, bulge: 0.1 },
+    { y: 0.56, half: 1.14, nose: end, tail: -end, corner: 0.46, bulge: 0.14 },
+    { y: 1.4, half: 1.16, nose: end + 0.02, tail: -end - 0.02, corner: 0.46, bulge: 0.14 },
+    { y: 1.47, half: 1.16, nose: end + 0.02, tail: -end - 0.02, corner: 0.46, bulge: 0.14 },
+    { y: 1.64, half: 1.155, nose: end + 0.01, tail: -end - 0.01, corner: 0.46, bulge: 0.14 },
+    { y: 2.1, half: 1.14, nose: end - 0.03, tail: -end + 0.03, corner: 0.46, bulge: 0.13 },
+    { y: 2.5, half: 1.12, nose: end - 0.08, tail: -end + 0.08, corner: 0.46, bulge: 0.12 },
+    { y: 2.74, half: 1.12, nose: end - 0.1, tail: -end + 0.1, corner: 0.46, bulge: 0.12 },
+    { y: 2.8, half: 1.17, nose: end - 0.04, tail: -end + 0.04, corner: 0.48, bulge: 0.12 },
+    { y: 2.98, half: 1.02, nose: end - 0.26, tail: -end + 0.26, corner: 0.5, bulge: 0.1 },
+    { y: 3.14, half: 0.74, nose: end - 0.66, tail: -end + 0.66, corner: 0.5, bulge: 0.06 },
+    { y: 3.22, half: 0.4, nose: end - 1.1, tail: -end + 1.1, corner: 0.34 },
+    { y: 3.24, half: 0.04, nose: end - 1.5, tail: -end + 1.5, corner: 0.02 },
+  ], stops, (band, part, stop) => {
+    if (band >= 7) return roof;
+    if (band === 2) return line;
+    if (band < 2) return green;
+    if (band === 4 || band === 5) {
+      const open = part === "side" ? stop % 2 === 1 : (part === "nose" || part === "tail") && stop !== 1 && stop !== 4;
+      if (open) return { colour: "#28343A", shine: gloss.glass, glow: { at: 0.05 + stop * 0.006, power: part === "side" ? 0.85 : 0.6 } };
+    }
+    return cream;
+  });
+  for (const s of [1, -1]) {
+    kit.within([0, 0, s * (end + 0.15)], [s > 0 ? 0 : Math.PI, 0, 0], () => {
+      headlamp(kit, 0, 1.02, 0.02, 0.17, s > 0 ? 1.7 : 0.1);
+      kit.shine = gloss.rubber;
       // Where the route would be: a plain lit blind, with no words on it.
-      kit.box(0, 2.72, 0.16, 1, 0.3, 0.1, "#2E3238");
-      kit.quad([-0.44, 2.76, 0.215], [0.44, 2.76, 0.215], [0.44, 2.98, 0.215], [-0.44, 2.98, 0.215], "#EFE3C2", { at: 0.04, power: 0.6 });
-      kit.box(0, 0.28, 0.14, 1.5, 0.24, 0.3, "#3A3F42");
+      kit.box(0, 2.52, -0.06, 1.06, 0.27, 0.1, "#17191B");
+      kit.shine = gloss.glass;
+      kit.quad([-0.48, 2.55, 0], [0.48, 2.55, 0], [0.48, 2.75, 0], [-0.48, 2.75, 0], "#EFE3C2", { at: 0.04, power: 0.6 });
+      kit.shine = gloss.rubber;
+      kit.box(0, 0.24, -0.04, 1.6, 0.24, 0.3, "#26292C");
+      kit.shine = gloss.chrome;
+      kit.box(0, 0.46, 0.02, 1.7, 0.05, 0.06, "#B9BDC0");
     });
   }
-  for (const s of [-1, 1]) {
-    kit.within([s * half, 0, 0], [(s * Math.PI) / 2, 0, 0], () => {
-      const flank = sheet(-long / 2, 0.5, long, 2.24);
-      const count = 9;
-      const step = (long - 0.6) / count;
-      for (let i = 0; i < count; i++) {
-        flank.holes.push(opening((i + 0.5 - count / 2) * step, 1.62, step * 0.74, 0.86, false));
-      }
-      kit.card(flank, -0.1, 0.1, cream);
-      kit.card(sheet(-long / 2, 0.5, long, 0.94), 0, 0.03, green, "#E9DFC6");
-      kit.box(0, 1.46, 0.04, long, 0.05, 0.05, "#EFC82A");
-      for (let i = 0; i < count; i++) {
-        const x = (i + 0.5 - count / 2) * step;
-        const h = step * 0.37;
-        kit.quad([x - h, 1.62, -0.08], [x + h, 1.62, -0.08], [x + h, 2.48, -0.08], [x - h, 2.48, -0.08], "#3B4648", {
-          at: 0.05 + i * 0.012,
-          power: 0.8,
-        });
-      }
-    });
-  }
-  // The roof, curved in a few flat folds.
-  const roof: [number, number][] = [[-half - 0.06, 2.7], [-half * 0.7, 3.12], [-0.3, 3.26], [0.3, 3.26], [half * 0.7, 3.12], [half + 0.06, 2.7]];
-  for (let i = 1; i < roof.length; i++) {
-    const a = roof[i - 1] as [number, number];
-    const b = roof[i] as [number, number];
-    kit.quad([a[0], a[1], long / 2], [b[0], b[1], long / 2], [b[0], b[1], -long / 2], [a[0], a[1], -long / 2], "#C9B98F");
-  }
-  kit.box(0, 0.24, 0, half * 1.7, 0.28, long * 0.92, "#3A3F42");
-  for (const z of [-3, -2.1, 2.1, 3]) for (const s of [-1, 1]) wheel(kit, s * 0.62, z, 0.3, 0.14);
+  kit.shine = gloss.rubber;
+  kit.box(0, 0.22, 0, 1.9, 0.26, long * 0.9, "#1E2022");
+  for (const z of [-3, -2.1, 2.1, 3]) for (const s of [-1, 1] as const) wheel(kit, s * 0.72, z, 0.3, 0.14, s);
   // The arm that reaches for the wire.
-  kit.beam([0, 3.26, -0.2], [0, 4.0, -1.5], 0.07, "#2E3238");
-  kit.beam([0, 4.0, -1.5], [0, 4.98, -0.5], 0.06, "#2E3238");
-  kit.box(0, 4.95, -0.5, 1.1, 0.07, 0.08, "#2E3238");
-  if (detail > 0.5) for (const z of [1.2, 3]) kit.box(0, 3.24, z, 0.9, 0.16, 0.8, "#B5A67E");
+  kit.beam([0, 3.22, -0.2], [0, 4.0, -1.5], 0.06, "#26292C");
+  kit.beam([0, 4.0, -1.5], [0, 4.98, -0.5], 0.05, "#26292C");
+  kit.box(0, 4.95, -0.5, 1.1, 0.05, 0.07, "#26292C");
+  if (detail > 0.5) for (const z of [1.2, 3]) kit.box(0, 3.18, z, 0.9, 0.16, 0.8, "#A3966F");
   return kit.build();
 }
 
 /** A scooter and its rider, seen best from the side. Nose towards us. */
 export function scooter(): THREE.BufferGeometry {
   const kit = new PaperKit();
-  const blue = "#4E87A0";
-  profile(kit, [[-0.86, 0.42], [-0.92, 0.78], [-0.6, 0.98], [0.06, 0.92], [0.1, 0.4], [0.5, 0.4], [0.7, 1.12], [0.82, 1.1], [0.66, 0.3], [0.1, 0.26], [-0.5, 0.3]], 0.2, blue, "#3E6F86");
-  profile(kit, [[-0.82, 0.96], [-0.78, 1.06], [0, 1.02], [0.04, 0.92]], 0.18, "#2E3238");
-  for (const z of [-0.56, 0.72]) wheel(kit, 0, z, 0.26, 0.14);
-  kit.box(0, 1.14, 0.76, 0.72, 0.06, 0.06, "#2E3238");
-  kit.quad([-0.1, 0.94, 0.83], [0.1, 0.94, 0.83], [0.1, 1.12, 0.84], [-0.1, 1.12, 0.84], "#FFF6DC", { at: 0.1, power: 1.5 });
-  // The rider: a few folded pieces.
-  profile(kit, [[-0.4, 1.02], [-0.44, 1.7], [-0.12, 1.76], [-0.02, 1.04]], 0.21, "#C8674B", "#B45A40");
-  profile(kit, [[-0.36, 0.98], [-0.3, 1.14], [0.2, 1.12], [0.34, 0.44], [0.18, 0.42], [0.06, 0.94]], 0.17, "#3B4A5A");
-  for (const s of [-1, 1]) kit.beam([s * 0.24, 1.6, -0.2], [s * 0.3, 1.18, 0.7], 0.1, "#B45A40");
-  kit.box(0, 1.76, -0.22, 0.13, 0.1, 0.13, "#A8734F");
-  const head = new THREE.Shape();
-  head.absarc(-0.2, 1.98, 0.19, 0, Math.PI * 2, false);
-  kit.within([0, 0, 0], [-Math.PI / 2, 0, 0], () => kit.card(head, -0.15, 0.3, "#EFC82A", "#D9B020", 8, true));
-  kit.box(0, 1.86, -0.04, 0.24, 0.14, 0.05, "#39464C");
+  const paint = { colour: "#2E7C9C", shine: gloss.paint };
+  // The round tail over the back wheel, the footboard, and the curved shield.
+  body(kit, [
+    { y: 0.34, half: 0.13, nose: -0.06, tail: -0.86, corner: 0.12 },
+    { y: 0.52, half: 0.23, nose: 0, tail: -0.96, corner: 0.22 },
+    { y: 0.74, half: 0.235, nose: 0.02, tail: -0.96, corner: 0.22 },
+    { y: 0.9, half: 0.17, nose: 0, tail: -0.84, corner: 0.16 },
+    { y: 0.95, half: 0.05, nose: -0.2, tail: -0.6, corner: 0.04 },
+  ], [0, 0.5, 1], () => paint);
+  kit.shine = gloss.paint;
+  kit.box(0, 0.32, 0.24, 0.36, 0.06, 0.62, "#26687F");
+  body(kit, [
+    { y: 0.34, half: 0.2, nose: 0.6, tail: 0.5, corner: 0.05, bulge: 0.05 },
+    { y: 0.7, half: 0.25, nose: 0.72, tail: 0.62, corner: 0.05, bulge: 0.07 },
+    { y: 1.02, half: 0.2, nose: 0.78, tail: 0.68, corner: 0.05, bulge: 0.06 },
+    { y: 1.16, half: 0.1, nose: 0.82, tail: 0.7, corner: 0.05, bulge: 0.02 },
+  ], [0, 1], () => paint);
+  kit.shine = gloss.rubber;
+  profile(kit, [[-0.86, 0.94], [-0.82, 1.05], [0, 1.02], [0.04, 0.92]], 0.17, "#1B1C1E");
+  for (const z of [-0.56, 0.72]) {
+    wheel(kit, 0.02, z, 0.25, 0.12, 1);
+    wheel(kit, -0.02, z, 0.25, 0.12, -1);
+  }
+  kit.box(0, 1.16, 0.74, 0.74, 0.045, 0.045, "#1B1C1E");
+  headlamp(kit, 0, 1.06, 0.86, 0.09);
+  // The rider, softly rounded under the shirt.
+  kit.shine = gloss.card;
+  const shirt = { colour: "#C8583A", shine: gloss.card };
+  body(kit, [
+    { y: 1.0, half: 0.17, nose: -0.06, tail: -0.42, corner: 0.15 },
+    { y: 1.24, half: 0.19, nose: -0.05, tail: -0.44, corner: 0.17 },
+    { y: 1.52, half: 0.23, nose: -0.04, tail: -0.42, corner: 0.18 },
+    { y: 1.68, half: 0.19, nose: -0.08, tail: -0.36, corner: 0.13 },
+    { y: 1.75, half: 0.07, nose: -0.15, tail: -0.3, corner: 0.06 },
+  ], [0, 1], () => shirt);
+  for (const s of [-1, 1]) {
+    kit.beam([s * 0.12, 1.02, -0.2], [s * 0.15, 0.98, 0.22], 0.17, "#2C3644");
+    kit.beam([s * 0.15, 1.02, 0.2], [s * 0.13, 0.4, 0.34], 0.13, "#2C3644");
+    kit.box(s * 0.13, 0.36, 0.4, 0.11, 0.08, 0.24, "#1B1C1E");
+    kit.beam([s * 0.25, 1.6, -0.2], [s * 0.3, 1.34, 0.18], 0.11, "#C8583A");
+    kit.beam([s * 0.3, 1.34, 0.18], [s * 0.3, 1.2, 0.68], 0.08, "#A8734F");
+  }
+  kit.drum(0, 1.7, -0.22, 0.065, 0.14, "#A8734F", 12);
+  const helmet = { colour: "#EFC21A", shine: gloss.paint };
+  body(kit, [
+    { y: 1.8, half: 0.12, nose: -0.08, tail: -0.36, corner: 0.11 },
+    { y: 1.9, half: 0.17, nose: -0.03, tail: -0.41, corner: 0.16 },
+    { y: 2.02, half: 0.175, nose: -0.03, tail: -0.41, corner: 0.165 },
+    { y: 2.12, half: 0.13, nose: -0.08, tail: -0.36, corner: 0.125 },
+    { y: 2.17, half: 0.03, nose: -0.19, tail: -0.25, corner: 0.02 },
+  ], [0, 1], (band, part) => (band === 1 && part === "nose" ? { colour: "#1E272B", shine: gloss.glass } : helmet));
   return kit.build();
 }
 

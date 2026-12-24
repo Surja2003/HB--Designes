@@ -4,7 +4,7 @@ import { aim, sway } from "../light-rig";
 import { pencilHalfWidth, pencilLength, spinePoint } from "../pencil";
 import { castPoints } from "../cast-shadow";
 import { follow } from "../track";
-import type { Hand } from "./mural";
+import type { Hand } from "./replay";
 import { Street, toStory } from "./street";
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -71,7 +71,7 @@ export class StreetSet implements Scenery {
     this.brush(shoot, street);
     toStory([camera.position.x, camera.position.z, -camera.position.y], this.spot);
     this.spot.set(camera.position.x, camera.position.z, -camera.position.y);
-    street.update(values, { share, time: input.time, touched: Math.max(0, input.time - this.touchedAt) }, this.spot);
+    street.update(values, { share, time: input.time, touched: Math.max(0, input.time - this.touchedAt), rich: shoot.rich }, this.spot);
     this.pencil(shoot, share, street);
 
     // Low and warm, from the front left, along the street.

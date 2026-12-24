@@ -10,6 +10,9 @@ export type Fold = {
   drops?: boolean;
 };
 
+/** What a piece is made of, for the light. Card and plaster are 0. */
+export const gloss = { card: 0, rubber: 0.25, paint: 1, glass: 2, chrome: 3 } as const;
+
 export const standing: Fold = { lean: [0, -1], start: -1 };
 
 /** Cut card is white inside, whatever is printed on its face. */
@@ -44,6 +47,10 @@ export class PaperKit {
   private readonly colour: number[] = [];
   private readonly folds: number[] = [];
   private readonly extra: number[] = [];
+  private readonly shines: number[] = [];
+
+  /** See `gloss`. Holds for every piece until it is changed. */
+  shine: number = gloss.card;
 
   fold: Fold = standing;
   private readonly frame = new THREE.Matrix4();
@@ -83,6 +90,7 @@ export class PaperKit {
     const { lean, start, drops } = this.fold;
     this.folds.push(lean[0], lean[1], start, drops ? 1 : 0);
     this.extra.push(u, v, glow?.at ?? 0, glow?.power ?? 0);
+    this.shines.push(this.shine);
   }
 
   /** Four corners, anticlockwise as seen from the front. */
@@ -100,6 +108,16 @@ export class PaperKit {
     this.vertex(a, n, paint, 0, 0, glow);
     this.vertex(c, n, paint, 1, 1, glow);
     this.vertex(d, n, paint, 0, 1, glow);
+  }
+
+  /** Four corners with a direction each, for skins that curve. */
+  smooth(corners: readonly Point[], normals: readonly Point[], colour: string, glow?: Glow) {
+    const paint = ink(colour);
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const n = normals[i] as Point;
+      this.n.set(n[0], n[1], n[2]).applyMatrix3(this.turned).normalize();
+      this.vertex(corners[i] as Point, this.n, paint, i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0, glow);
+    }
   }
 
   /** A box by its middle at the foot: x, y of the base, z of the middle. */
@@ -153,6 +171,13 @@ export class PaperKit {
     outline.holes.forEach((hole) => {
       if (!flat.isClockWise(hole)) hole.reverse();
     });
+    // A closed ring ends where it began. The extra point would shift every
+    // corner after it, and fill the openings in.
+    for (const ring of rings) {
+      const [first] = ring;
+      const last = ring.at(-1);
+      if (first && last && ring.length > 3 && first.distanceToSquared(last) < 1e-10) ring.pop();
+    }
     const points = rings.flat();
     const paint = ink(colour);
     const front = new THREE.Vector3(0, 0, 1).applyMatrix3(this.turned).normalize();
@@ -173,15 +198,17 @@ export class PaperKit {
   }
 
   /** An upright round: water tanks, lamp heads, wheels when tilted. */
-  drum(x: number, y: number, z: number, r: number, h: number, colour: string, sides = 12, top = r, lid = colour) {
+  drum(x: number, y: number, z: number, r: number, h: number, colour: string, sides = 12, top = r, lid = colour, glow?: Glow) {
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2;
       const b = ((i + 1) / sides) * Math.PI * 2;
       const at = (angle: number, radius: number, high: number): Point => [
         x + Math.sin(angle) * radius, high, z + Math.cos(angle) * radius,
       ];
-      this.quad(at(a, r, y), at(b, r, y), at(b, top, y + h), at(a, top, y + h), colour);
-      this.quad([x, y + h, z], at(a, top, y + h), at(b, top, y + h), [x, y + h, z], lid);
+      const out = (angle: number): Point => [Math.sin(angle), (r - top) / Math.max(0.01, h), Math.cos(angle)];
+      this.smooth([at(a, r, y), at(b, r, y), at(b, top, y + h), at(a, top, y + h)], [out(a), out(b), out(b), out(a)], colour);
+      const flat = [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]] as const;
+      this.smooth([[x, y + h, z], at(a, top, y + h), at(b, top, y + h), [x, y + h, z]], flat, lid, glow);
     }
   }
 
@@ -194,6 +221,7 @@ export class PaperKit {
     put("color", this.colour, 3);
     put("fold", this.folds, 4);
     put("extra", this.extra, 4);
+    put("shine", this.shines, 1);
     return geometry;
   }
 }

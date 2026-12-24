@@ -8,25 +8,25 @@ export type Choice = { tier: StartingTier; reason: string };
 
 /**
  * Chooses where to start from the kind of device, its memory and a short hidden
- * test drawing. The frame rate has the last word later on. The story runs on
- * every device that has WebGL 2, as the client asked: a slow one gets fewer
- * pixels, not the still page. The reason is for the debug panel and console.
+ * test drawing. The frame rate has the last word later on. Every device gets
+ * the story, as the client asked: one that cannot draw it live at 50 frames a
+ * second gets the recorded one. The reason is for the debug panel and console.
  */
 export function pickTier(): Choice {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const gl = canvas.getContext("webgl2", { powerPreference: "high-performance" });
-  if (!gl) return { tier: "still", reason: "no WebGL 2" };
+  if (!gl) return { tier: "film", reason: "WebGL 2 is not available" };
 
   try {
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     const name = String(
       gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
     );
-    if (software.test(name)) {
+    if (software.test(name) || drawsInSoftware()) {
       return {
-        tier: "lowest",
-        reason: `the browser is drawing without the graphics chip (${name}). Turn on graphics acceleration in the browser's settings for smooth motion`,
+        tier: "film",
+        reason: `the browser is not using a graphics chip (${name})`,
       };
     }
 
@@ -39,10 +39,9 @@ export function pickTier(): Choice {
     const test = `test drawing ${cost.toFixed(0)} ms`;
 
     const chip = `, ${name}`;
-    if (cost > 120) return { tier: "lowest", reason: `${test}${chip}` };
+    if (cost > 40) return { tier: "film", reason: `${test}${chip}` };
     if (memory !== undefined && memory <= 2) return { tier: "low", reason: `2 GB of memory or less${chip}` };
     if (cores <= 2) return { tier: "low", reason: `two processor cores or fewer${chip}` };
-    if (cost > 40) return { tier: "low", reason: `${test}${chip}` };
     if (touch || small) return { tier: "medium", reason: `a phone or tablet, ${test}${chip}` };
     if (cost > 14) return { tier: "medium", reason: `${test}${chip}` };
     if (!strongGraphics.test(name)) {
@@ -96,4 +95,13 @@ function testDrawing(gl: WebGL2RenderingContext): number {
   const start = performance.now();
   for (let i = 0; i < 6; i++) draw();
   return performance.now() - start;
+}
+
+/** Some browsers hide the chip's name, but refuse this when there is none. */
+function drawsInSoftware() {
+  const gl = document
+    .createElement("canvas")
+    .getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return gl === null;
 }
