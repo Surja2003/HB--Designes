@@ -83,3 +83,14 @@ Two more marks are on that page but not in the brief's list, so they are not in
 
 The last two are not in `content/work.ts`. One names a performer, and the other
 cannot be read in full.
+
+## Please read and approve
+
+These are written for the site and are already visible, so the client should read
+them before launch.
+
+- [ ] **Page copy.** Service pages and About, in `content/services.ts` and
+      `content/pages.ts`. It is based on the brief, but it describes how HB
+      Designs works, so it should sound right to them.
+- [ ] **Privacy page.** `content/privacy.ts`. It describes what the site does with
+      enquiries. Have someone who knows Indian data protection law check it.

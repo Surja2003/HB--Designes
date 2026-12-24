@@ -147,11 +147,13 @@ export function ChoiceField({
   options,
   defaultValue,
   required,
+  onValueChange,
 }: FieldText & {
   name: string;
   options: readonly { value: string; label: string; note?: string }[];
   defaultValue?: string;
   required?: boolean;
+  onValueChange?: (value: string) => void;
 }) {
   const id = useId();
   return (
@@ -180,6 +182,12 @@ export function ChoiceField({
               value={option.value}
               defaultChecked={option.value === defaultValue}
               required={required}
+              data-invalid={error ? true : undefined}
+              onChange={
+                onValueChange
+                  ? (event) => onValueChange(event.target.value)
+                  : undefined
+              }
               className="tick"
             />
             <span className="flex-1">{option.label}</span>

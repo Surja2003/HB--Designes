@@ -18,7 +18,11 @@ its id in `content/images.ts`.
 | `work-event` | An event stage, no recognisable people without permission | 2400 × 1350 | Home, Work | Needed |
 | `work-web` | A finished website | 2400 × 1500 | Home, Work | Needed |
 | `work-photography` | A product photograph | 1600 × 2000 | Home, Work | Needed |
-| `portrait-01` | Digital portrait, one file for each, with a caption | 1600 × 2000 | Illustrations | Needed |
+| `portrait-01` | Digital portrait, with a caption | 1600 × 2000 | Illustrations | Needed |
+| `portrait-02` | Digital portrait, with a caption | 1600 × 2000 | Illustrations | Needed |
+| `portrait-03` | Digital portrait, with a caption | 1600 × 2000 | Illustrations | Needed |
+| `portrait-04` | Digital portrait, with a caption | 1600 × 2000 | Illustrations | Needed |
+| `portrait-05` | Digital portrait, with a caption | 1600 × 2000 | Illustrations | Needed |
 | `team-01` | Team member, one file for each | 1200 × 1500 | About | Needed |
 
 ## Other files
@@ -32,5 +36,6 @@ its id in `content/images.ts`.
 
 - Who took it, and that HB Designs may publish it.
 - For work: the client's name and what HB Designs did.
-- For portraits: the caption. We will not guess who anyone is.
+- For portraits: the caption. Add more portraits in `content/illustrations.ts`.
+  We will not guess who anyone is.
 - If anyone in it can be recognised: that they have agreed.

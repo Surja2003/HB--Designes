@@ -26,6 +26,15 @@ export const floor = {
     "Toilet",
     "Open terrace alongside",
   ],
+  intro:
+    "The Floor is our own studio, and you can rent it. Shoot in it or rehearse in it, a full shift at a time.",
+  description:
+    "Rent The Floor, an air-conditioned white studio in New Alipore, Kolkata, by the 8-hour shift. For still photography, dance and theatre rehearsals.",
+  bookingNote:
+    "This is a request, not a confirmed booking. We will call you to check the date.",
+  estimateNote: "Estimate. We'll confirm by phone.",
+  planDescription:
+    "The Floor is the large room in the middle. The side room is to its left and the toilet to its right. The green room is a long, narrow room along the bottom edge, between The Floor and the open terrace. There are stairs at the top, and more stairs at the bottom left, with a passage that leads into The Floor.",
   /** Only two rooms have sizes in the brochure. The rest are not to scale. */
   rooms: [
     { name: "The Floor", size: "24'7\" × 12'5\"" },

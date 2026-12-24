@@ -102,7 +102,8 @@
 }
 
 [data-surface="slate"],
-[data-surface="ink"] {
+[data-surface="ink"],
+[data-surface="service"] {
   --surface: var(--slate);
   --fg: #fff;
   --fg-soft: var(--silver);
@@ -116,6 +117,18 @@
 
 [data-surface="ink"] {
   --surface: var(--ink);
+}
+
+/* Set --surface to the service's colour in a style attribute. */
+[data-surface="service"] {
+  --fg-soft: #fff;
+  --rule: rgb(255 255 255 / 0.4);
+}
+
+[data-surface="wood"] {
+  --surface: var(--wood);
+  --fg-soft: #51565c;
+  --rule: #dccbb8;
 }
 
 [data-surface] {
@@ -190,6 +203,16 @@
 @utility display-1 {
   font-family: var(--font-display);
   font-size: clamp(2.125rem, 1.2rem + 4.1vw, 5rem);
+  font-stretch: 130%;
+  font-weight: 650;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+}
+
+/* For headings in half the page width, so the longest words still fit. */
+@utility display-half {
+  font-family: var(--font-display);
+  font-size: clamp(2.125rem, 1rem + 3.4vw, 4.25rem);
   font-stretch: 130%;
   font-weight: 650;
   line-height: 1.06;
@@ -376,5 +399,30 @@
 
   &::backdrop {
     background: none;
+  }
+}
+
+/* ---------- Sketches ---------- */
+
+/* In the services list, the line draws the sketch when a row is chosen. Where
+   there is no hover, it is simply there. */
+@media (hover: hover) and (width >= 56rem) {
+  .sketch-row .sketch {
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  .sketch-row .sketch-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 500ms var(--ease-out);
+  }
+
+  .sketch-row:is(:hover, :focus-visible) .sketch {
+    opacity: 1;
+  }
+
+  .sketch-row:is(:hover, :focus-visible) .sketch-line {
+    stroke-dashoffset: 0;
   }
 }

@@ -16,6 +16,7 @@ export function StepperField({
   min,
   max,
   defaultValue = min,
+  onValueChange,
 }: {
   label: string;
   hint?: string;
@@ -24,13 +25,27 @@ export function StepperField({
   min: number;
   max: number;
   defaultValue?: number;
+  onValueChange?: (value: number) => void;
 }) {
   const id = useId();
   // Kept as text so the field can be empty while someone is typing.
   const [text, setText] = useState(String(defaultValue));
   const value = Number.parseInt(text, 10);
   const current = Number.isNaN(value) ? min : value;
-  const clamp = (n: number) => String(Math.min(max, Math.max(min, n)));
+
+  function commit(n: number) {
+    const next = Math.min(max, Math.max(min, n));
+    setText(String(next));
+    onValueChange?.(next);
+  }
+
+  function type(typed: string) {
+    const digits = typed.replace(/\D/g, "");
+    setText(digits);
+    const n = Number.parseInt(digits, 10);
+    // While typing, only pass on numbers that are already allowed.
+    if (n >= min && n <= max) onValueChange?.(n);
+  }
 
   return (
     <div>
@@ -47,7 +62,7 @@ export function StepperField({
           type="button"
           aria-label={`Fewer: ${label.toLowerCase()}`}
           disabled={current <= min}
-          onClick={() => setText(clamp(current - 1))}
+          onClick={() => commit(current - 1)}
           className={buttonLook}
         >
           <Icon name="minus" />
@@ -65,15 +80,15 @@ export function StepperField({
               .filter(Boolean)
               .join(" ") || undefined
           }
-          onChange={(event) => setText(event.target.value.replace(/\D/g, ""))}
-          onBlur={() => setText(clamp(current))}
+          onChange={(event) => type(event.target.value)}
+          onBlur={() => commit(current)}
           className="w-full min-w-0 text-center text-lg font-semibold tabular-nums text-ink"
         />
         <button
           type="button"
           aria-label={`More: ${label.toLowerCase()}`}
           disabled={current >= max}
-          onClick={() => setText(clamp(current + 1))}
+          onClick={() => commit(current + 1)}
           className={buttonLook}
         >
           <Icon name="plus" />

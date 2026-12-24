@@ -1,16 +1,66 @@
 import { unconfirmed, type Fact } from "@/lib/facts";
+import { images, type SiteImage } from "./images";
 
-export const workFilters = [
-  "All",
-  "Logos",
-  "Print",
-  "Outdoor",
-  "Events",
-  "Web",
-  "Photography",
-] as const;
+/** Each kind of work, and how it is written in the address bar. */
+export const projectTypes = {
+  Logos: "logos",
+  Print: "print",
+  Outdoor: "outdoor",
+  Events: "events",
+  Web: "web",
+  Photography: "photography",
+} as const;
 
-export type WorkFilter = (typeof workFilters)[number];
+export type ProjectType = keyof typeof projectTypes;
+
+export type Project = {
+  slug: string;
+  title: string;
+  type: ProjectType;
+  client: string;
+  /** What HB Designs did, in one or two sentences. */
+  did: string;
+  /** What came of it, in words. No numbers unless the client supplies them. */
+  result: string;
+  cover: SiteImage;
+  images: readonly SiteImage[];
+};
+
+/**
+ * Placeholders. They hold the shape of the page until the client supplies real
+ * projects, and none of them appears in production. To publish one, replace
+ * every field and set `confirmed: true`.
+ */
+const placeholder = (
+  slug: string,
+  title: string,
+  type: ProjectType,
+  cover: SiteImage,
+): Fact<Project> =>
+  unconfirmed({
+    slug,
+    title,
+    type,
+    client: "Client name, to be supplied",
+    did: "What HB Designs did, to be supplied",
+    result: "The result in words, to be supplied",
+    cover,
+    images: [cover],
+  });
+
+export const projects: readonly Fact<Project>[] = [
+  placeholder("outdoor-project", "Outdoor project", "Outdoor", images.workOutdoor),
+  placeholder("logo-project", "Logo project", "Logos", images.workLogo),
+  placeholder("print-project", "Print project", "Print", images.workPrint),
+  placeholder("event-project", "Event project", "Events", images.workEvent),
+  placeholder("web-project", "Web project", "Web", images.workWeb),
+  placeholder(
+    "photography-project",
+    "Photography project",
+    "Photography",
+    images.workPhotography,
+  ),
+];
 
 export type Brand = {
   name: string;
