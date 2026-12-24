@@ -49,7 +49,10 @@ export function LandingOpening({
   const [tier, setTier] = useState<StartingTier>("still");
   const [reason, setReason] = useState("still choosing");
   const [debug, setDebug] = useState(false);
+  /** The story has taken over the page. */
   const [ready, setReady] = useState(false);
+  /** The canvas has a finished picture on it. Lost graphics take it away. */
+  const [drawn, setDrawn] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [drawing, setDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -58,6 +61,7 @@ export function LandingOpening({
   const fallBack = useCallback((why: string) => {
     setReason(why);
     setStoryView(null);
+    setDrawn(false);
     setReady(false);
     setTier("still");
   }, []);
@@ -112,7 +116,10 @@ export function LandingOpening({
   }, [story]);
 
   const onFail = useCallback(() => fallBack("the 3D could not start"), [fallBack]);
-  const onReady = useCallback(() => setReady(true), []);
+  const onReady = useCallback(() => {
+    setDrawn(true);
+    setReady(true);
+  }, []);
   const onSlow = useCallback(
     () => {
       setReason("frames were slow for two seconds");
@@ -130,7 +137,10 @@ export function LandingOpening({
   // Lost graphics: try once more from the beginning, then stay still.
   const onLost = useCallback(() => {
     if (attempt > 0) fallBack("the graphics were lost twice");
-    else setAttempt(1);
+    else {
+      setDrawn(false);
+      setAttempt(1);
+    }
   }, [attempt, fallBack]);
 
   return (
@@ -147,10 +157,12 @@ export function LandingOpening({
       }
     >
       <div className="story-stage" aria-hidden="true">
-        <div className={story ? "opacity-0" : ""}>{picture}</div>
+        {/* Stays where it is. The 3D is laid over it only once a frame has really
+            been drawn, so a slow start never shows an empty screen. */}
+        <div data-still-picture>{picture}</div>
         {tier !== "still" ? (
           <div
-            className={`absolute inset-0 transition-opacity duration-500 ${ready ? "" : "opacity-0"}`}
+            className={`absolute inset-0 transition-opacity duration-500 ${drawn ? "" : "opacity-0"}`}
           >
             <StillBoundary key={attempt} onFail={onFail}>
               <Stage
@@ -214,10 +226,7 @@ export function LandingOpening({
       ))}
 
       <div className="story-skip wrap" data-surface="slate">
-        {/* A solid chip over the story, so the pencil can pass beneath it. */}
-        <div data-quiet className={`rounded-cut ${story ? "-mr-3 bg-slate px-3" : ""}`}>
-          {skip}
-        </div>
+        <div data-quiet>{skip}</div>
       </div>
 
       {debug && DebugPanel ? (

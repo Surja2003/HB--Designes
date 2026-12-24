@@ -12,10 +12,21 @@ import { NavLink } from "./nav-link";
 /** The bar itself. It takes its colours from the surface it sits on. */
 export function HeaderBar() {
   return (
-    <div className="wrap flex min-h-(--header-height) items-center justify-between gap-6">
+    <div className="wrap flex min-h-(--header-height) items-center justify-between gap-4 nav:gap-6">
       <Link href={homeHref} aria-label={`${site.name}, home`}>
         <Logo height={54} />
       </Link>
+
+      {/* On the still page this link sits in the picture. Over the 3D story it
+          moves up here, clear of the pencil. */}
+      <OnlyDuringStory>
+        <Link
+          href={homeHref}
+          className="mr-auto whitespace-nowrap py-2 font-semibold underline decoration-(--btn-bg) decoration-2 underline-offset-4"
+        >
+          Skip to site
+        </Link>
+      </OnlyDuringStory>
 
       <nav aria-label="Main" className="hidden nav:block">
         <ul className="flex items-center gap-7">
@@ -41,7 +52,7 @@ export function HeaderBar() {
             className="flex min-h-12 items-center gap-2 px-3 font-semibold"
           >
             <Icon name="phone" className="size-5 text-(--btn-bg)" />
-            Call
+            <span className="max-[26rem]:sr-only">Call</span>
           </a>
         </OnlyDuringStory>
         <MobileMenu

@@ -9,17 +9,17 @@ import { useSyncExternalStore } from "react";
 export type StoryView = {
   /** The story fills the screen, so the bottom bar steps aside. */
   active: boolean;
-  /** The picture is behind the header, so the header has no colour of its own. */
-  underHeader: boolean;
+  /** The 3D is running, so the header takes its colours from here. */
+  running: boolean;
   /**
-   * What the picture behind the header looks like. While it is mixed, because
-   * white paper is passing behind it, or busy, because the pencil is, the header
-   * needs a colour of its own.
+   * What is behind the header. Over a dark or light picture it has no colour of
+   * its own. It needs one while white paper passes behind it (mixed), while the
+   * pencil does (busy), and as soon as the page starts to move on (past).
    */
-  tone: "dark" | "mixed" | "light" | "busy";
+  tone: "dark" | "mixed" | "light" | "busy" | "past";
 };
 
-const none: StoryView = { active: false, underHeader: false, tone: "dark" };
+const none: StoryView = { active: false, running: false, tone: "dark" };
 let current = none;
 const listeners = new Set<() => void>();
 
@@ -27,7 +27,7 @@ export function setStoryView(view: StoryView | null) {
   const next = view ?? none;
   if (
     current.active === next.active &&
-    current.underHeader === next.underHeader &&
+    current.running === next.running &&
     current.tone === next.tone
   ) {
     return;
@@ -36,8 +36,8 @@ export function setStoryView(view: StoryView | null) {
   listeners.forEach((listener) => listener());
 }
 
-export function storyIsUnderHeader(): boolean {
-  return current.underHeader;
+export function storyIsRunning(): boolean {
+  return current.running;
 }
 
 export function useStoryView(): StoryView {

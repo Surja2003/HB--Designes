@@ -548,14 +548,9 @@
     cursor: auto;
   }
 
+  /* The header carries this link while the story runs. */
   .story-skip {
-    top: calc(var(--top) + 2rem);
-    margin-top: calc(var(--top) + 2rem);
-
-    @media (width >= 48rem) {
-      top: calc(var(--top) + 3.5rem);
-      margin-top: calc(var(--top) + 3.5rem);
-    }
+    display: none;
   }
 
   .chapter {
@@ -619,16 +614,11 @@
     }
   }
 
-  .story-skip,
-  .story[data-story="on"] .story-skip {
+  .story-skip {
     top: calc(var(--top) + 0.25rem);
   }
 
   .story[data-story="on"] {
-    .story-skip {
-      margin-top: calc(var(--top) + 0.25rem);
-    }
-
     .chapter h2 {
       max-width: 11ch;
       font-size: 2rem;

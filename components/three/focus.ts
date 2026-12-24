@@ -9,4 +9,13 @@ export const focus = {
   blur: 0,
   /** Darkening towards the corners. White paper needs far less than slate. */
   corners: 0.3,
+  /** How much film grain there is, 0 to 1. */
+  speck: 1,
 };
+
+/**
+ * How the picture is finished. The effects load separately, and once they are
+ * here they do the drawing. Until then, and on every other tier, it is drawn as
+ * it is.
+ */
+export const finish: { draw: ((seconds: number) => void) | null } = { draw: null };

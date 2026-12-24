@@ -34,12 +34,15 @@ function curve(h: number): number {
   return mix(belly, neck, smooth(0.6, 0.83, h));
 }
 
-/** The symbol: a circle sitting flat, a straight neck and a square lip. */
+/**
+ * The symbol: the clay pot's own outline, tidied. The belly becomes a true
+ * circle, and it runs into the same waisted neck and the same opening lip.
+ */
 function symbol(h: number): number {
   const z = h * potHeight;
-  const round = Math.sqrt(Math.max(0.0001, 1.42 * 1.42 - (z - 1.18) ** 2));
-  const neck = mix(0.52, 0.86, smooth(0.872, 0.88, h));
-  return mix(round, neck, smooth(0.742, 0.75, h));
+  const round = Math.sqrt(Math.max(0.0001, 1.42 * 1.42 - (z - 1.2) ** 2));
+  const neck = 0.58 + 0.36 * smooth(0.82, 1.02, h) ** 1.25;
+  return mix(round, neck, smooth(0.56, 0.82, h));
 }
 
 export function potRadius(z: number, { top, done, simple }: PotState): number {
@@ -73,9 +76,9 @@ export const potShapeGlsl = /* glsl */ `
   }
   float potSymbol(float h) {
     float z = h * POT_H;
-    float round_ = sqrt(max(0.0001, 2.0164 - (z - 1.18) * (z - 1.18)));
-    float neck = mix(0.52, 0.86, smoothstep(0.872, 0.88, h));
-    return mix(round_, neck, smoothstep(0.742, 0.75, h));
+    float round_ = sqrt(max(0.0001, 2.0164 - (z - 1.2) * (z - 1.2)));
+    float neck = 0.58 + 0.36 * pow(smoothstep(0.82, 1.02, h), 1.25);
+    return mix(round_, neck, smoothstep(0.56, 0.82, h));
   }
   float potRadius(float z) {
     float h = clamp(z / POT_H, 0.0, 1.0);

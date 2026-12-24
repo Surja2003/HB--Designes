@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { storyIsUnderHeader, useStoryView } from "@/components/landing/story-store";
+import { storyIsRunning, useStoryView } from "@/components/landing/story-store";
 import { darkOpeningId } from "@/lib/dark-opening";
 
 /** Pages that begin dark, so the first paint is already right. */
@@ -28,7 +28,7 @@ export function HeaderShell({ children }: { children: ReactNode }) {
 
     const checkOpening = () => {
       // The story says for itself what is behind the header.
-      if (storyIsUnderHeader()) return;
+      if (storyIsRunning()) return;
       const opening = document.getElementById(darkOpeningId);
       const height = header.current?.offsetHeight ?? 0;
       setPastOpening(
@@ -56,7 +56,8 @@ export function HeaderShell({ children }: { children: ReactNode }) {
     };
   }, [startsDark]);
 
-  const dark = story.underHeader
+  const clear = story.running && (story.tone === "dark" || story.tone === "light");
+  const dark = story.running
     ? story.tone === "dark" || story.tone === "mixed"
     : startsDark && !pastOpening;
 
@@ -65,17 +66,15 @@ export function HeaderShell({ children }: { children: ReactNode }) {
       ref={header}
       data-surface={dark ? "slate" : "paper"}
       className={`sticky top-0 z-40 border-b focus-within:translate-y-0 nav:translate-y-0 ${
-        dark || story.underHeader ? "border-transparent" : "border-rule"
+        dark || clear ? "border-transparent" : "border-rule"
       } ${
         // Over the 3D story there is only the picture behind the words.
-        story.underHeader && (story.tone === "dark" || story.tone === "light")
-          ? "bg-transparent!"
-          : ""
+        clear ? "bg-transparent!" : ""
       } ${
         atTop ? "" : "transition-transform duration-300 ease-(--ease-out)"
       } ${
         // During the story it stays, because it holds the only Call button.
-        hidden && !story.underHeader ? "-translate-y-full" : ""
+        hidden && (!story.running || story.tone === "past") ? "-translate-y-full" : ""
       }`}
     >
       {children}

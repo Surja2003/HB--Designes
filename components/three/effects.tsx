@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
 import { N8AOPostPass } from "n8ao/src/N8AOPostPass.js";
 import {
   DepthOfFieldEffect,
@@ -11,7 +11,7 @@ import {
 } from "postprocessing";
 import { useEffect, useState } from "react";
 import { HalfFloatType, Uniform, Vector3 } from "three";
-import { focus } from "./focus";
+import { finish, focus } from "./focus";
 import { toneCurve } from "./tone";
 
 /**
@@ -25,6 +25,7 @@ class FinishEffect extends Effect {
       /* glsl */ `
       ${toneCurve}
       uniform float corners;
+      uniform float speck;
       float grainAt(vec2 p) {
         return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
       }
@@ -33,16 +34,21 @@ class FinishEffect extends Effect {
         vec2 away = uv - 0.5;
         colour *= 1.0 - corners * smoothstep(0.18, 0.75, dot(away, away) * 1.6);
         float grain = grainAt(floor(uv * resolution) + floor(time * 14.0) * 17.0) - 0.5;
-        vec3 seen = max(sqrt(max(colour, 0.0)) + grain * 0.02, 0.0);
+        vec3 seen = max(sqrt(max(colour, 0.0)) + grain * 0.02 * speck, 0.0);
         outputColor = vec4(seen * seen, inputColor.a);
       }`,
-      { uniforms: new Map([["corners", new Uniform(0.3)]]) },
+      { uniforms: new Map([
+        ["corners", new Uniform(0.3)],
+        ["speck", new Uniform(1)],
+      ]) },
     );
   }
 
   update() {
     const corners = this.uniforms.get("corners");
     if (corners) corners.value = focus.corners;
+    const speck = this.uniforms.get("speck");
+    if (speck) speck.value = focus.speck;
   }
 }
 
@@ -100,17 +106,19 @@ export default function Effects() {
     composer?.setSize(size.width, size.height);
   }, [composer, size, ratio]);
 
-  // A priority above zero hands the drawing over from React Three Fiber to us.
-  useFrame((_, delta) => {
-    if (lens) {
+  useEffect(() => {
+    if (!composer || !lens) return;
+    finish.draw = (seconds) => {
       lens.pass.enabled = focus.blur > 0.02;
       lens.effect.bokehScale = focus.blur;
       lens.effect.target?.copy(focus.point);
       lens.effect.cocMaterial.worldFocusRange = focus.depth;
-    }
-    if (composer) composer.render(delta);
-    else gl.render(scene, camera);
-  }, 1);
+      composer.render(seconds);
+    };
+    return () => {
+      finish.draw = null;
+    };
+  }, [composer, lens]);
 
   return null;
 }

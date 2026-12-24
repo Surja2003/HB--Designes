@@ -15,6 +15,20 @@ export const toneCurve = /* glsl */ `
   }
 `;
 
+/**
+ * The curve backwards. A surface that must show an exact colour above 0.8, such
+ * as the page's own white, is passed through this first.
+ */
+export const beforeToneCurve = /* glsl */ `
+  vec3 beforeShoulder(vec3 wanted) {
+    float rolled = max(wanted.r, max(wanted.g, wanted.b));
+    if (rolled <= 0.8) return wanted;
+    float peak = 0.6 + 0.04 / (1.0 - min(rolled, 0.98));
+    float white = 0.35 * (1.0 - 1.0 / (0.3 * (peak - 0.8) + 1.0));
+    return (wanted - white * rolled) / (1.0 - white) * (peak / rolled);
+  }
+`;
+
 let installed = false;
 
 /** Makes three use the curve wherever it would tone map a material. */

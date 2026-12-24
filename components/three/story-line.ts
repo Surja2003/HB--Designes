@@ -144,7 +144,7 @@ export class StoryLine {
       // As a symbol, only the front of each turn shows, tapering at the sides.
       const onPot = (shares[i] ?? 0) >= potFrom ? state.simple : 0;
       const high = ((shares[i] ?? 0) - potFrom) / (1 - potFrom);
-      const plain = high > 0.05 && (high < 0.55 || high > 0.895) ? 1 : 0;
+      const plain = high > 0.05 ? 1 : 0;
       const deep = THREE.MathUtils.lerp(1, 0.045, state.flat);
       const facing = -out.y / Math.max(1e-5, Math.hypot(out.x / deep, out.y));
       const front = plain * THREE.MathUtils.smoothstep(facing, 0.12, 0.6);

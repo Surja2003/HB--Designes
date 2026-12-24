@@ -142,6 +142,7 @@ export class World {
   private readonly dark = new THREE.Color("#24282D");
   private readonly pale = new THREE.Color("#F6F3EC");
   private readonly backdrop = new THREE.Color();
+  private readonly noon = new THREE.Color("#FFFFFF");
   private readonly warm = new THREE.Color("#FFF5E8");
   private readonly cast = new CastShadow();
   private readonly key = new THREE.SpotLight("#EEF2F8", 1, 0, 0.72, 1, 0);
@@ -303,7 +304,7 @@ export class World {
     const tall = clamp((1.15 - aspect) / 0.45, 0, 1);
     this.camera.aspect = aspect;
 
-    const roomTop = 146;
+    const roomTop = 104;
     const fit = (index: 0 | 1, wide: number, across: number, high: number) => {
       const frame = this.frames[index];
       const room = Math.max(120, (words[index]?.top ?? height * 0.6) - 6 - roomTop);
@@ -520,7 +521,8 @@ export class World {
     lens.blur = follow(camera2.blur, share);
     lens.depth = lerp(5, 9, follow(camera2.pot, share));
     lens.point.copy(this.penPoint);
-    lens.corners = lerp(0.3, 0.08, values.day);
+    lens.corners = lerp(0.3, 0.08, values.day) * (1 - values.plain);
+    lens.speck = 1 - values.plain;
 
     const { uniforms } = this.sheet;
     uniforms.uTime.value = time;
@@ -594,6 +596,7 @@ export class World {
     // It doubles and doubles again, so it always stays ahead of the pencil.
     const reach = (floodReach * (Math.exp(4.6 * values.flood) - 1)) / (Math.exp(4.6) - 1);
     this.flood.uniforms.uReach.value = reach;
+    this.flood.uniforms.uPlain.value = values.plain;
     this.flood.mesh.visible = reach > 0.02;
     this.sheet.mesh.visible = reach < floodReach * 0.98;
   }
@@ -647,7 +650,7 @@ export class World {
     key.position.copy(key.target.position).addScaledVector(this.keyFrom, lerp(17.5, 110, day));
     key.penumbra = lerp(1, 0.4, day);
     key.angle = lerp(0.72, 1.02, day);
-    key.color.set("#EEF2F8").lerp(this.warm, day);
+    key.color.set("#EEF2F8").lerp(this.warm, day).lerp(this.noon, values.plain);
     key.intensity = values.key * lerp(2.9, 2.6, day);
     // The pencil shades itself in scene 1. Later the light is too wide for that.
     key.shadow.intensity = this.shadows ? 1 - day : 0;

@@ -17,6 +17,7 @@ import * as THREE from "three";
 import type { DrawingControls } from "@/components/landing/landing-opening";
 import type { StoryView } from "@/components/landing/story-store";
 import { builtTo, tierSettings, wordsSeen, type Tier } from "@/lib/story";
+import { finish } from "./focus";
 import { debugLink, frameStats } from "./frame-stats";
 import { Drawing } from "./strokes";
 import { installToneCurve } from "./tone";
@@ -106,6 +107,8 @@ function findFades(element: HTMLElement) {
   return ([
     ["mark", find(".opening")],
     ["line", find('[data-chapter="line"]')],
+    // The still picture belongs to the first scene only.
+    ["mark", find("[data-still-picture]")],
   ] as const).flatMap(([scene, found]) =>
     found ? [{ scene, element: found, last: -1 }] : [],
   );
@@ -136,7 +139,6 @@ function Picture({
   const size = useThree((state) => state.size);
   const set = useThree((state) => state.set);
   const [world, setWorld] = useState<World | null>(null);
-  const frames = useRef(0);
   const firstTier = useRef(tier);
   const hadDrawn = useRef(false);
 
@@ -193,9 +195,37 @@ function Picture({
       hadDrawn.current = !drawing.isEmpty;
       onDrawn(hadDrawn.current);
     }
-    // Two full frames on screen before the still picture steps aside.
-    if (++frames.current === 3) onReady();
   }, -1);
+
+  // Hand over only when the graphics chip says a whole frame is finished.
+  const waiting = useRef<{ mark: WebGLSync | null; since: number } | null>(null);
+  const handedOver = useRef(false);
+  // A priority above zero hands the drawing over from React Three Fiber to us.
+  useFrame((_, delta) => {
+    if (!world) return;
+    if (finish.draw) finish.draw(delta);
+    else gl.render(scene, world.camera);
+    if (handedOver.current) return;
+    const context = gl.getContext() as WebGL2RenderingContext;
+    const now = performance.now();
+    if (!waiting.current) {
+      waiting.current = { mark: null, since: now };
+      return;
+    }
+    const { mark, since } = waiting.current;
+    // On High, wait for the finishing effects too, but not for ever.
+    if (firstTier.current === "high" && !finish.draw && now - since < 3000) return;
+    if (!mark) {
+      waiting.current.mark = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      context.flush();
+      return;
+    }
+    const status = context.clientWaitSync(mark, 0, 0);
+    if (status === context.TIMEOUT_EXPIRED) return;
+    context.deleteSync(mark);
+    handedOver.current = true;
+    onReady();
+  }, 1);
 
   return null;
 }
@@ -247,11 +277,13 @@ function Conductor({
       page.screen = window.innerHeight;
     };
     const publish = () => {
-      const bottom = page.top + page.height - window.scrollY;
+      // From the first moment the picture starts to leave, the header must
+      // stand on its own.
+      const leaving = page.top + page.height - window.scrollY < page.screen - 1;
       onView({
-        active: bottom > page.screen + 2,
-        underHeader: bottom > input.headerBottom,
-        tone: input.behindHeader,
+        active: !leaving && input.progress < builtTo,
+        running: true,
+        tone: leaving ? "past" : input.behindHeader,
       });
     };
     const fades = findFades(element);

@@ -36,6 +36,8 @@ export function startingValues() {
     flat: 0,
     simple: 0,
     ink: 0,
+    /** The warm light fades, until the paper is exactly the page's own colour. */
+    plain: 0,
   };
 }
 
@@ -76,6 +78,7 @@ export function buildTimeline(values: StoryValues): gsap.core.Timeline {
     .to(values, { done: 1, duration: lasts(0.72, 0.84), ease: "sine.inOut" }, then(0.72))
     .to(values, { flat: 1, duration: lasts(0.85, 0.94), ease: "sine.inOut" }, then(0.85))
     .to(values, { simple: 1, duration: lasts(0.86, 0.96), ease: "sine.inOut" }, then(0.86))
+    .to(values, { plain: 1, duration: lasts(0.76, 0.98), ease: "sine.inOut" }, then(0.76))
     .to(values, { ink: 1, duration: lasts(0.885, 0.965), ease: "sine.inOut" }, then(0.885));
 
   // Pads the timeline to exactly 1, so progress and time are the same thing.

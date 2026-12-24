@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import { castShadowGlsl, type CastShadow } from "./cast-shadow";
+import { beforeToneCurve } from "./tone";
+
+const page = new THREE.Color("#FAFAF7");
+/** The page's own paper colour, for the shaders. */
+export const pagePaper = `vec3(${page.r.toFixed(5)}, ${page.g.toFixed(5)}, ${page.b.toFixed(5)})`;
 
 /** How the tear wanders round the sheet. Shared with the slate underneath. */
 export const tearGlsl = /* glsl */ `
@@ -23,6 +28,8 @@ export class PaperFlood {
   readonly uniforms = {
     uFrom: { value: new THREE.Vector2() },
     uReach: { value: 0 },
+    /** 1 is the page's paper, #FAFAF7, with nothing but the shadows on it. */
+    uPlain: { value: 0 },
     uPaper: { value: null as THREE.Texture | null },
   };
 
@@ -96,8 +103,11 @@ export class PaperFlood {
           varying vec3 vSheet;
           varying float vInside;
           varying vec3 vRise;
+          uniform float uPlain;
           float core;
+          float shadeHere;
           vec4 fibre;
+          ${beforeToneCurve}
           ${castShadowGlsl}`,
         )
         .replace(
@@ -113,7 +123,8 @@ export class PaperFlood {
           float lip = smoothstep(0.10, 0.15, vInside - ragged) * (1.0 - smoothstep(0.15, 0.24, vInside - ragged));
           diffuseColor.rgb *= 1.0 - 0.10 * lip;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.995, 0.98) * (0.86 + 0.24 * hair), core);
-          diffuseColor.rgb *= 1.0 - castShade(vSheet.xy);`,
+          shadeHere = castShade(vSheet.xy);
+          diffuseColor.rgb *= 1.0 - shadeHere;`,
         )
         .replace(
           "#include <normal_fragment_maps>",
@@ -121,6 +132,11 @@ export class PaperFlood {
           vec2 grain = (fibre.xy - 0.502) * mix(0.85, 3.0, core);
           vec3 facing = normalize(vRise + vec3(-grain, 0.0));
           normal = normalize((viewMatrix * vec4(facing, 0.0)).xyz);`,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `outgoingLight = mix(outgoingLight, beforeShoulder(${pagePaper} * (1.0 - shadeHere)), uPlain);
+          #include <opaque_fragment>`,
         );
     };
     this.mesh = new THREE.Mesh(geometry, material);
