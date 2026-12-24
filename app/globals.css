@@ -429,3 +429,114 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* ---------- Landing opening ----------
+   One full screen, reaching up behind the header. The still version and the 3D
+   story use exactly the same box, so nothing moves when the story arrives. Only
+   the section's length changes, below the edge of the screen. */
+
+.opening {
+  --top: calc(var(--header-height) + 1px);
+  margin-top: calc(-1 * var(--top));
+  min-height: 100svh;
+  overflow-x: clip;
+}
+
+.opening-stage {
+  position: sticky;
+  top: 0;
+  /* The largest the screen gets, so a phone's address bar can slide away
+     without a gap opening or the picture jumping. */
+  height: 100lvh;
+  margin-bottom: -100lvh;
+}
+
+.opening:not([data-story]) .opening-stage {
+  height: 100svh;
+  margin-bottom: -100svh;
+}
+
+.opening-words {
+  position: sticky;
+  top: var(--top);
+  display: flex;
+  min-height: calc(100svh - var(--top) - var(--bar-height));
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2.5rem;
+  margin-top: var(--top);
+  padding-block: 2rem;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+
+  @media (width >= 48rem) {
+    padding-block: 3.5rem;
+  }
+
+  @media (width >= 56rem) {
+    min-height: calc(100svh - var(--top));
+  }
+}
+
+.opening[data-story="on"] {
+  height: calc(100svh + var(--phone));
+  cursor: crosshair;
+
+  @media (width >= 56rem) {
+    height: calc(100svh + var(--wide));
+  }
+
+  :is(h1, p) {
+    cursor: auto;
+  }
+}
+
+.opening-controls {
+  position: sticky;
+  top: calc(100svh - var(--bar-height));
+  display: flex;
+  min-height: var(--bar-height);
+  align-items: center;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+    cursor: auto;
+  }
+
+  @media (width >= 56rem) {
+    top: calc(100svh - 5.25rem);
+    margin-top: -5.25rem;
+    justify-content: flex-end;
+  }
+}
+
+/* A phone on its side: little height, plenty of width. */
+@media (height < 31rem) and (width >= 36rem) {
+  .opening-words {
+    justify-content: flex-end;
+    padding-block: 0.75rem;
+
+    & > :first-child {
+      position: absolute;
+      top: 0.25rem;
+      right: var(--gutter);
+    }
+
+    & > :last-child {
+      padding-top: 0;
+    }
+
+    & h1 {
+      font-size: 2rem;
+    }
+
+    & .lead {
+      margin-top: 0.75rem;
+      font-size: 1rem;
+    }
+  }
+}

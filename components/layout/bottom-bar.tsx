@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HideDuringStory } from "@/components/landing/during-story";
 import { Icon } from "@/components/ui/icon";
 import { enquiryHref, site } from "@/content/site";
 
@@ -37,11 +38,13 @@ export function BottomBarButtons() {
 /** Fixed to the bottom of the screen wherever the full navigation is hidden. */
 export function BottomBar() {
   return (
-    <nav
-      aria-label="Contact us"
-      className="fixed inset-x-0 bottom-0 z-40 nav:hidden"
-    >
-      <BottomBarButtons />
-    </nav>
+    <HideDuringStory>
+      <nav
+        aria-label="Contact us"
+        className="fixed inset-x-0 bottom-0 z-40 nav:hidden"
+      >
+        <BottomBarButtons />
+      </nav>
+    </HideDuringStory>
   );
 }

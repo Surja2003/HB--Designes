@@ -1,0 +1,92 @@
+import type { StartingTier } from "@/lib/story";
+
+const software = /swiftshader|llvmpipe|software|basic render/i;
+const strongGraphics =
+  /nvidia|geforce|rtx|gtx|quadro|radeon (rx|pro)|apple m\d|apple gpu|arc\(tm\)|intel arc/i;
+
+/**
+ * Chooses where to start from the kind of device, its memory and a short hidden
+ * test drawing. The frame rate has the last word later on.
+ */
+export function pickTier(): StartingTier {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return "still";
+  }
+  const connection = (
+    navigator as Navigator & { connection?: { saveData?: boolean } }
+  ).connection;
+  if (connection?.saveData) return "still";
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const gl = canvas.getContext("webgl2", { powerPreference: "high-performance" });
+  if (!gl) return "still";
+
+  try {
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(
+      gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+    );
+    if (software.test(name)) return "still";
+
+    const memory = (navigator as Navigator & { deviceMemory?: number })
+      .deviceMemory;
+    const cores = navigator.hardwareConcurrency || 4;
+    const touch = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+    const small = Math.min(window.screen.width, window.screen.height) < 700;
+
+    const cost = testDrawing(gl);
+    const weak = (memory !== undefined && memory <= 2) || cores <= 2 || cost > 40;
+    if (weak) return "low";
+    if (touch || small || cost > 14 || !strongGraphics.test(name)) {
+      return "medium";
+    }
+    return "high";
+  } finally {
+    // One context at a time: let this go before the real one is made.
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+}
+
+/** Milliseconds for a heavy little shader. Slow chips take far longer. */
+function testDrawing(gl: WebGL2RenderingContext): number {
+  const compile = (type: number, source: string) => {
+    const shader = gl.createShader(type);
+    if (!shader) throw new Error("No shader");
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    return shader;
+  };
+  const program = gl.createProgram();
+  gl.attachShader(
+    program,
+    compile(
+      gl.VERTEX_SHADER,
+      `#version 300 es
+      void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`,
+    ),
+  );
+  gl.attachShader(
+    program,
+    compile(
+      gl.FRAGMENT_SHADER,
+      `#version 300 es
+      precision highp float;out vec4 o;
+      void main(){vec3 v=vec3(gl_FragCoord.xy*.01,1.);
+      for(int i=0;i<60;i++)v=fract(sin(v.yzx*12.9+v.zxy*7.1)*43.7);o=vec4(v,1.);}`,
+    ),
+  );
+  gl.linkProgram(program);
+  gl.useProgram(program);
+
+  const pixel = new Uint8Array(4);
+  const draw = () => {
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // Reading a pixel back waits for the drawing to finish.
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  };
+  draw();
+  const start = performance.now();
+  for (let i = 0; i < 6; i++) draw();
+  return performance.now() - start;
+}

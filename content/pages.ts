@@ -67,6 +67,9 @@ export const scenes: readonly {
   { id: "end", headline: "What shall we draw for you?" },
 ];
 
+/** Shown on the first screen only where drawing works. */
+export const drawingHint = "Draw something. You'll see it again.";
+
 export const home = {
   title: "Design, print, outdoor and events in Kolkata",
   description:

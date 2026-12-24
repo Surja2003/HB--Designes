@@ -1,0 +1,215 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { darkOpeningId } from "@/lib/dark-opening";
+import { builtTo, lowerTier, storyLength, type StartingTier } from "@/lib/story";
+import { pickTier } from "./pick-tier";
+import { setStoryActive } from "./story-store";
+import { StillBoundary } from "./still-boundary";
+
+const Stage = dynamic(() => import("@/components/three/stage"), { ssr: false });
+
+/** Set by the page's own controls and read by the 3D on every frame. */
+export type DrawingControls = {
+  /** Touch only: the visitor has switched drawing on. */
+  drawing: boolean;
+  clear: () => void;
+};
+
+/**
+ * The first screen. It is always the still version first: text, link and a flat
+ * pencil. If the device can run the story, the 3D fades in behind the same
+ * words, in the same places, and the section grows to give it room to scroll.
+ */
+export function LandingOpening({
+  skip,
+  words,
+  picture,
+  hint,
+}: {
+  skip: ReactNode;
+  words: ReactNode;
+  /** The still pencil. */
+  picture: ReactNode;
+  hint: string;
+}) {
+  const section = useRef<HTMLElement>(null);
+  const quiet = useRef<HTMLDivElement>(null);
+  const controls = useRef<DrawingControls>({ drawing: false, clear: () => {} });
+
+  const [tier, setTier] = useState<StartingTier>("still");
+  const [ready, setReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [drawing, setDrawing] = useState(false);
+  const [hasDrawn, setHasDrawn] = useState(false);
+  const story = tier !== "still" && ready;
+
+  const fallBack = useCallback(() => {
+    setStoryActive(false);
+    setReady(false);
+    setTier("still");
+  }, []);
+
+  // Choose once the page itself has finished loading.
+  useEffect(() => {
+    let cancelled = false;
+    const start = () => {
+      const run = () => {
+        if (!cancelled) setTier(startingTier());
+      };
+      if ("requestIdleCallback" in window) {
+        requestIdleCallback(run, { timeout: 1200 });
+      } else {
+        setTimeout(run, 200);
+      }
+    };
+    if (document.readyState === "complete") start();
+    else window.addEventListener("load", start, { once: true });
+
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onCalm = () => calm.matches && fallBack();
+    calm.addEventListener("change", onCalm);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", start);
+      calm.removeEventListener("change", onCalm);
+      setStoryActive(false);
+    };
+  }, [fallBack]);
+
+  // The section changes height when the story arrives or leaves. If the
+  // visitor is already further down, keep what they are reading in place.
+  const heightBefore = useRef<number | null>(null);
+  useEffect(() => {
+    const element = section.current;
+    if (!element) return;
+    const height = element.offsetHeight;
+    const before = heightBefore.current;
+    heightBefore.current = height;
+    if (before === null || before === height) return;
+    const bottom = element.getBoundingClientRect().bottom;
+    if (bottom - (height - before) < 0) {
+      window.scrollBy({ top: height - before, behavior: "instant" });
+    } else if (window.scrollY > 0 && height < before) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, [story]);
+
+  const onReady = useCallback(() => setReady(true), []);
+  const onSlow = useCallback(
+    () => setTier((now) => (now === "still" ? now : lowerTier[now])),
+    [],
+  );
+
+  function toggleDrawing() {
+    const next = !drawing;
+    controls.current.drawing = next;
+    setDrawing(next);
+  }
+
+  // Lost graphics: try once more from the beginning, then stay still.
+  const onLost = useCallback(() => {
+    if (attempt > 0) fallBack();
+    else setAttempt(1);
+  }, [attempt, fallBack]);
+
+  return (
+    <section
+      ref={section}
+      id={darkOpeningId}
+      data-surface="slate"
+      data-story={story ? "on" : undefined}
+      className="opening relative"
+      style={
+        {
+          "--wide": `${storyLength.wide * builtTo}lvh`,
+          "--phone": `${storyLength.phone * builtTo}lvh`,
+          touchAction: drawing ? "none" : undefined,
+        } as React.CSSProperties
+      }
+    >
+      <div className="opening-stage" aria-hidden="true">
+        <div className={story ? "opacity-0" : ""}>{picture}</div>
+        {tier !== "still" ? (
+          <div
+            className={`absolute inset-0 transition-opacity duration-500 ${ready ? "" : "opacity-0"}`}
+          >
+            <StillBoundary key={attempt} onFail={fallBack}>
+              <Stage
+                key={attempt}
+                tier={tier}
+                section={section}
+                quiet={quiet}
+                controls={controls}
+                onReady={onReady}
+                onSlow={onSlow}
+                onLost={onLost}
+                onFail={fallBack}
+                onDrawn={setHasDrawn}
+                onScreen={setStoryActive}
+              />
+            </StillBoundary>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="opening-words wrap">
+        <div
+          // A solid chip over the story, so the pencil can pass beneath it.
+          className={`self-end rounded-cut ${story ? "-mr-3 bg-slate px-3" : ""}`}
+          data-quiet
+        >
+          {skip}
+        </div>
+        {/* Room for the pencil on a phone. Not part of the words, so it can be
+            drawn on. */}
+        <div className="pointer-events-none! pt-[clamp(6rem,100svh-31rem,14rem)] nav:pt-0">
+          <div ref={quiet} data-quiet className="pointer-events-auto w-fit max-w-full">
+            {words}
+          </div>
+        </div>
+      </div>
+
+      {story ? (
+        <div className="opening-controls wrap">
+          <div data-quiet className="flex w-full items-center gap-x-4 nav:w-auto">
+            <Button
+              look={drawing ? "primary" : "secondary"}
+              aria-pressed={drawing}
+              onClick={toggleDrawing}
+              className="flex-none px-4! nav:hidden pointer-fine:hidden"
+            >
+              {drawing ? "Done drawing" : "Draw your mark"}
+            </Button>
+            <p className="small min-w-0 flex-1 text-fg-soft nav:flex-none">{hint}</p>
+            {hasDrawn ? (
+              <button
+                type="button"
+                onClick={() => controls.current.clear()}
+                className="min-h-11 flex-none font-semibold underline decoration-pencil-yellow decoration-2 underline-offset-4"
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function startingTier(): StartingTier {
+  if (process.env.NODE_ENV !== "production") {
+    const asked = new URLSearchParams(window.location.search).get("tier");
+    if (asked === "high" || asked === "medium" || asked === "low" || asked === "still") {
+      return asked;
+    }
+  }
+  try {
+    return pickTier();
+  } catch {
+    return "still";
+  }
+}

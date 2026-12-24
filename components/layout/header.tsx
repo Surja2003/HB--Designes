@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { OnlyDuringStory } from "@/components/landing/during-story";
 import { ButtonLink } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { enquiryHref, homeHref, mainNav, site } from "@/content/site";
 import { addressLine } from "@/lib/address";
 import { HeaderShell } from "./header-shell";
@@ -31,7 +33,17 @@ export function HeaderBar() {
         </ul>
       </nav>
 
-      <div className="nav:hidden">
+      <div className="flex items-center gap-1 nav:hidden">
+        {/* Stands in for the bottom bar, which is hidden during the story. */}
+        <OnlyDuringStory>
+          <a
+            href={site.phone.href}
+            className="flex min-h-12 items-center gap-2 px-3 font-semibold"
+          >
+            <Icon name="phone" className="size-5 text-pencil-yellow" />
+            Call
+          </a>
+        </OnlyDuringStory>
         <MobileMenu
           items={mainNav}
           logo={

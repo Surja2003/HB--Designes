@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useStoryActive } from "@/components/landing/story-store";
 import { darkOpeningId } from "@/lib/dark-opening";
 
 /** Pages that begin dark, so the first paint is already right. */
@@ -14,6 +15,7 @@ const darkPages = ["/"];
  */
 export function HeaderShell({ children }: { children: ReactNode }) {
   const startsDark = darkPages.includes(usePathname());
+  const story = useStoryActive();
   const [hidden, setHidden] = useState(false);
   // Near the top there is no slide. The header is simply there.
   const [atTop, setAtTop] = useState(true);
@@ -60,6 +62,9 @@ export function HeaderShell({ children }: { children: ReactNode }) {
       data-surface={dark ? "slate" : "paper"}
       className={`sticky top-0 z-40 border-b focus-within:translate-y-0 nav:translate-y-0 ${
         dark ? "border-transparent" : "border-rule"
+      } ${
+        // Over the 3D story there is only the picture behind the words.
+        dark && story ? "bg-transparent!" : ""
       } ${
         atTop ? "" : "transition-transform duration-300 ease-(--ease-out)"
       } ${hidden ? "-translate-y-full" : ""}`}

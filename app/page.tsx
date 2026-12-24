@@ -4,9 +4,9 @@ import { GraphiteLine } from "@/components/brand/graphite-line";
 import { Pencil } from "@/components/brand/pencil";
 import { Sketch, type SketchName } from "@/components/brand/sketch";
 import { ButtonLink } from "@/components/ui/button";
-import { darkOpeningId } from "@/lib/dark-opening";
+import { LandingOpening } from "@/components/landing/landing-opening";
 import { TextLink } from "@/components/ui/text-link";
-import { scenes, type SceneId } from "@/content/pages";
+import { drawingHint, scenes, type SceneId } from "@/content/pages";
 import { homeHref, site } from "@/content/site";
 
 export const metadata: Metadata = {
@@ -33,8 +33,9 @@ const surfaces: Partial<Record<SceneId, string>> = {
 };
 
 /**
- * The landing page as text and drawings. The 3D story will be a layer behind
- * these same sections, and this version stays for anyone who cannot run it.
+ * The landing page. On its own it is text and drawings, which is the Still
+ * version. Where the device can run it, the 3D story takes over the scenes that
+ * are built, and the still sections carry on from there.
  */
 export default function LandingPage() {
   const [first, ...rest] = scenes;
@@ -43,27 +44,26 @@ export default function LandingPage() {
 
   return (
     <>
-      <section
-        id={darkOpeningId}
-        data-surface="slate"
-        className="relative overflow-hidden"
-      >
-        <div className="wrap flex min-h-[calc(100svh-var(--header-height)-var(--bar-height))] flex-col justify-between gap-10 py-8 nav:min-h-[calc(100svh-var(--header-height))] md:py-14">
+      <LandingOpening
+        skip={
           <Link
             href={homeHref}
-            className="self-end py-2 font-semibold underline decoration-pencil-yellow decoration-2 underline-offset-4"
+            className="block py-2 font-semibold underline decoration-pencil-yellow decoration-2 underline-offset-4"
           >
             Skip to site
           </Link>
-          <Pencil className="absolute right-[4%] top-24 h-52 w-auto nav:right-[4%] nav:top-24 nav:h-[min(22rem,44svh)]" />
-          <div className="relative pt-56 nav:pt-0">
-            <h1 className="display-1 max-w-[12ch]">
-              {first?.headline}
-            </h1>
+        }
+        words={
+          <>
+            <h1 className="display-1 max-w-[12ch]">{first?.headline}</h1>
             <p className="lead mt-6 max-w-[34ch] text-fg-soft">{first?.line}</p>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+        picture={
+          <Pencil className="absolute right-[4%] top-[calc(6rem+var(--header-height))] h-[clamp(7rem,100svh-31rem,13rem)] w-auto nav:h-[min(22rem,44svh)]" />
+        }
+        hint={drawingHint}
+      />
 
       {middle.map((scene, index) => (
         <section
