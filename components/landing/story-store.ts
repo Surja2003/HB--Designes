@@ -50,3 +50,36 @@ export function useStoryView(): StoryView {
     () => none,
   );
 }
+
+/** Set by the 3D while it runs: makes the picture of the visitor's hoarding. */
+let hoardingSaver: (() => Promise<Blob | null>) | null = null;
+
+export function setHoardingSaver(saver: (() => Promise<Blob | null>) | null) {
+  hoardingSaver = saver;
+}
+
+export async function saveHoardingPicture(): Promise<Blob | null> {
+  return hoardingSaver ? hoardingSaver() : null;
+}
+
+/** How far the landing has loaded, from 0 to 1, for the registration loader. */
+let loaded = 0;
+const loadListeners = new Set<() => void>();
+
+export function setLoaded(share: number) {
+  const next = Math.max(loaded, Math.min(1, share));
+  if (next === loaded) return;
+  loaded = next;
+  loadListeners.forEach((listener) => listener());
+}
+
+export function useLoaded(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      loadListeners.add(listener);
+      return () => loadListeners.delete(listener);
+    },
+    () => loaded,
+    () => 0,
+  );
+}

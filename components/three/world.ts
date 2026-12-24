@@ -5,8 +5,15 @@ import { CastShadow, castPoints } from "./cast-shadow";
 import { Pencil, pencilHalfWidth, pencilLength, spinePoint } from "./pencil";
 import { focus as lens } from "./focus";
 import { LinePath, potCentre, ringRadius, type LineState } from "./line-path";
-import { StudioLight } from "./light-rig";
+import { StudioLight, aim } from "./light-rig";
+import { toStory } from "./street/street";
+import { logo } from "@/content/logo";
 import type { Scenery, Shoot, Tone } from "./scenery";
+import { EndSet } from "./end-set";
+import { EventSet } from "./event-set";
+import { MediaSet } from "./media-set";
+import { PrintSet } from "./print-set";
+import { ScreenSet } from "./screen-set";
 import { StreetSet } from "./street/set";
 import { PaperFlood } from "./paper-flood";
 import { Pot } from "./pot";
@@ -35,6 +42,8 @@ export type WordsBox = {
   quiet: THREE.Vector4;
   /** How far down the canvas it starts, in pixels. */
   top: number;
+  /** The headline's own box, left, bottom, right and top, from -1 to 1. */
+  rect: THREE.Vector4;
 };
 
 /** What the page tells the picture on each frame. */
@@ -183,7 +192,14 @@ export class World {
 
   /** Everything that belongs to scenes 1 and 2 alone. */
   private readonly desk = new THREE.Group();
-  private readonly sets: readonly Scenery[] = [new StreetSet()];
+  private readonly sets: readonly Scenery[] = [
+    new PrintSet(),
+    new StreetSet(),
+    new MediaSet(),
+    new EventSet(),
+    new ScreenSet(),
+    new EndSet(),
+  ];
   private readonly rig: StudioLight;
   private settings: TierSettings;
   /** The last frame belonged to another set. */
@@ -443,7 +459,14 @@ export class World {
     }
     this.away = true;
     const { renderer, scene, camera } = this;
-    const things = [this.sheet.mesh, this.flood.mesh, this.line.mesh, ...this.pot.group.children];
+    // Parts a scene hides until its moment are built now too.
+    const hidden: THREE.Object3D[] = [];
+    for (const set of this.sets) {
+      set.group.traverse((each) => {
+        if (!each.visible) hidden.push(each);
+      });
+    }
+    const things = [...hidden, this.sheet.mesh, this.flood.mesh, this.line.mesh, ...this.pot.group.children];
     const shown = things.map((thing) => thing.visible);
     things.forEach((thing) => (thing.visible = true));
     await renderer.compileAsync(scene, camera);
@@ -811,6 +834,76 @@ export class World {
     this.x.crossVectors(this.y, this.z);
     this.basis.makeBasis(this.x, this.y, this.z);
     this.turn.setFromRotationMatrix(this.basis);
+  }
+
+  /**
+   * A picture of the finished street with the visitor's drawing on the
+   * hoarding, 1080 by 1350 for a phone, with the logo small in one corner.
+   * Made here in the browser. Nothing is uploaded.
+   */
+  async saveHoarding(width = 1080, height = 1350): Promise<Blob | null> {
+    const street = this.sets.find((set): set is StreetSet => set instanceof StreetSet);
+    const input = this.lastInput;
+    if (!street || !input) return null;
+    const { renderer, scene } = this;
+    const shown = [this.desk, ...this.sets.map((set) => set.group), this.pencil.group].map((thing) => thing.visible);
+    const [, holds] = sceneRanges.outdoor;
+    // The street as it is at the end of its scene: painted, and the lamps on.
+    this.timeline.time(holds - 0.0005);
+    this.desk.visible = false;
+    for (const set of this.sets) set.group.visible = set === street;
+    street.update(this.shoot(input), 1);
+    const card = street.postcard;
+    let shot: string | null = null;
+    if (card) {
+      const camera = new THREE.PerspectiveCamera(card.lens, width / height, 1, 260);
+      const eye = toStory(card.eye, new THREE.Vector3());
+      const look = toStory(card.look, new THREE.Vector3());
+      aim(camera, { width, height }, eye, look, card.lens);
+      const before = renderer.getSize(new THREE.Vector2());
+      const ratio = renderer.getPixelRatio();
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      renderer.render(scene, camera);
+      // Read straight away, before the browser shows or clears the canvas.
+      shot = renderer.domElement.toDataURL("image/png");
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(before.x, before.y, false);
+    }
+    this.desk.visible = shown[0] ?? true;
+    this.sets.forEach((set, i) => (set.group.visible = shown[i + 1] ?? false));
+    this.pencil.group.visible = shown.at(-1) ?? true;
+    this.timeline.time(input.progress);
+    this.update(input, 0);
+    if (!shot) return null;
+
+    const picture = new Image();
+    picture.src = shot;
+    await picture.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(picture, 0, 0, width, height);
+    // The logo, small, on a white card in the bottom right corner.
+    const across = width * 0.13;
+    const scale = across / logo.viewBox.width;
+    const tall = logo.viewBox.height * scale;
+    const pad = across * 0.18;
+    const x = width - across - pad * 2.6;
+    const y = height - tall - pad * 2.6;
+    ctx.fillStyle = "rgba(250,250,247,0.94)";
+    ctx.fillRect(x - pad, y - pad, across + pad * 2, tall + pad * 2);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = logo.colours.mark;
+    ctx.fill(new Path2D(logo.mark), "evenodd");
+    ctx.fillStyle = logo.colours.word;
+    ctx.fill(new Path2D(logo.word));
+    ctx.restore();
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   }
 
   dispose() {

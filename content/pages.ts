@@ -20,6 +20,8 @@ export type SceneId =
 export const scenes: readonly {
   id: SceneId;
   headline: string;
+  /** Said instead when the visitor drew something on the first screen. */
+  drawnHeadline?: string;
   line?: string;
   links?: readonly { label: string; href: string }[];
 }[] = [
@@ -40,6 +42,7 @@ export const scenes: readonly {
   {
     id: "outdoor",
     headline: "Seen from across the street.",
+    drawnHeadline: "Your mark, high above the street.",
     links: [
       { label: "See outdoor advertising", href: "/services/outdoor-advertising" },
     ],

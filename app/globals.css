@@ -595,6 +595,43 @@
   }
 }
 
+/* The registration loader, once per visit on the landing page. */
+.registration {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  transition: opacity 400ms var(--ease-out);
+}
+
+.registration-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.registration-mark {
+  width: min(52vw, 22rem);
+  height: auto;
+  overflow: visible;
+}
+
+/* Scene 4 says something else when the visitor drew on the first screen. */
+.when-drawn {
+  display: none;
+}
+
+.story[data-drawn="on"] {
+  .when-drawn {
+    display: inline;
+  }
+
+  .when-undrawn {
+    display: none;
+  }
+}
+
 /* A phone on its side: little height, plenty of width. */
 @media (height < 31rem) and (width >= 36rem) {
   .opening-words {

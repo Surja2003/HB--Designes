@@ -5,6 +5,8 @@ import { Pencil } from "@/components/brand/pencil";
 import { Sketch, type SketchName } from "@/components/brand/sketch";
 import { ButtonLink } from "@/components/ui/button";
 import { LandingOpening } from "@/components/landing/landing-opening";
+import { RegistrationLoader } from "@/components/landing/registration-loader";
+import { SaveHoarding } from "@/components/landing/save-hoarding";
 import { TextLink } from "@/components/ui/text-link";
 import { drawingHint, scenes, type SceneId } from "@/content/pages";
 import { homeHref, site } from "@/content/site";
@@ -52,10 +54,18 @@ function StillScene({ scene, index }: { scene: Scene; index: number }) {
             data-headline
             className="display-half max-w-[14ch]"
           >
-            {scene.headline}
+            {scene.drawnHeadline ? (
+              <>
+                <span className="when-undrawn">{scene.headline}</span>
+                <span className="when-drawn">{scene.drawnHeadline}</span>
+              </>
+            ) : (
+              scene.headline
+            )}
           </h2>
           {scene.links ? (
-            <p className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+            <p className="mt-7 flex flex-wrap items-center gap-x-8 gap-y-4">
+              {scene.id === "outdoor" ? <SaveHoarding /> : null}
               {scene.links.map((link) => (
                 <TextLink key={link.href} href={link.href} arrow>
                   {link.label}
@@ -82,6 +92,31 @@ function StillScene({ scene, index }: { scene: Scene; index: number }) {
   );
 }
 
+/** Scene 8: the last words, and the two ways on. */
+function EndScene({ scene }: { scene: Scene }) {
+  return (
+    <section data-surface="paper" className="pb-4 pt-20 md:pt-32">
+      <div className="wrap">
+        <h2 data-headline className="display-1 max-w-[16ch]">
+          {scene.headline}
+        </h2>
+        {/* The still page draws its own line. In the story, the pencil does. */}
+        <div className="sketch">
+          <GraphiteLine pencil className="mr-24 mt-28 max-w-4xl" />
+        </div>
+        <div className="end-buttons mt-10 flex flex-wrap gap-3">
+          <ButtonLink href={homeHref} arrow>
+            Enter the site
+          </ButtonLink>
+          <ButtonLink href={site.phone.href} icon="phone" look="secondary">
+            Call {site.phone.display}
+          </ButtonLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /**
  * The landing page. On its own it is text and drawings, which is the Still
  * version. Where the device can run it, the 3D story takes over the scenes that
@@ -98,6 +133,7 @@ export default function LandingPage() {
 
   return (
     <>
+      <RegistrationLoader />
       <LandingOpening
         skip={
           <Link
@@ -117,32 +153,22 @@ export default function LandingPage() {
           <Pencil className="absolute right-[4%] top-[calc(6rem+var(--header-height))] h-[clamp(7rem,100svh-31rem,13rem)] w-auto nav:h-[min(22rem,44svh)]" />
         }
         hint={drawingHint}
-        chapters={built.map(({ scene, index }) => ({
-          id: scene.id,
-          node: <StillScene scene={scene} index={index} />,
-        }))}
+        chapters={[
+          ...built.map(({ scene, index }) => ({
+            id: scene.id,
+            node: <StillScene scene={scene} index={index} />,
+          })),
+          ...(last && builtScenes.some((id) => id === last.id)
+            ? [{ id: last.id, node: <EndScene scene={last} /> }]
+            : []),
+        ]}
       />
 
       {later.map(({ scene, index }) => (
         <StillScene key={scene.id} scene={scene} index={index} />
       ))}
 
-      <section className="pb-4 pt-20 md:pt-32">
-        <div className="wrap">
-          <h2 className="display-1 max-w-[16ch]">
-            {last?.headline}
-          </h2>
-          <GraphiteLine pencil className="mr-24 mt-28 max-w-4xl" />
-          <div className="mt-10 flex flex-wrap gap-3">
-            <ButtonLink href={homeHref} arrow>
-              Enter the site
-            </ButtonLink>
-            <ButtonLink href={site.phone.href} icon="phone" look="secondary">
-              Call {site.phone.display}
-            </ButtonLink>
-          </div>
-        </div>
-      </section>
+      {last && !builtScenes.some((id) => id === last.id) ? <EndScene scene={last} /> : null}
     </>
   );
 }

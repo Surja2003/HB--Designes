@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { darkOpeningId } from "@/lib/dark-opening";
 import { builtTo, lowerTier, storyLength, type StartingTier } from "@/lib/story";
 import { pickTier, type Choice } from "./pick-tier";
-import { setStoryView } from "./story-store";
+import { setLoaded, setStoryView } from "./story-store";
 import { StillBoundary } from "./still-boundary";
 
 const Stage = dynamic(() => import("@/components/three/stage"), { ssr: false });
@@ -59,6 +59,7 @@ export function LandingOpening({
   const story = tier !== "still" && ready;
 
   const fallBack = useCallback((why: string) => {
+    setLoaded(1);
     setReason(why);
     setStoryView(null);
     setDrawn(false);
@@ -70,11 +71,14 @@ export function LandingOpening({
   useEffect(() => {
     let cancelled = false;
     const start = () => {
+      setLoaded(0.25);
       const run = () => {
         if (cancelled) return;
         const choice = startingTier();
         setReason(choice.reason);
         setTier(choice.tier);
+        // The still page is ready as it is. The story still has to build.
+        setLoaded(choice.tier === "still" ? 1 : 0.4);
         setDebug(DebugPanel !== null && new URLSearchParams(window.location.search).has("debug"));
       };
       if ("requestIdleCallback" in window) {
@@ -117,6 +121,7 @@ export function LandingOpening({
 
   const onFail = useCallback(() => fallBack("the 3D could not start"), [fallBack]);
   const onReady = useCallback(() => {
+    setLoaded(1);
     setDrawn(true);
     setReady(true);
   }, []);
@@ -147,6 +152,7 @@ export function LandingOpening({
     <div
       ref={section}
       data-story={story ? "on" : undefined}
+      data-drawn={story && hasDrawn ? "on" : undefined}
       className="story"
       style={
         {

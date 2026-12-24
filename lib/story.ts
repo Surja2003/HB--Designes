@@ -15,11 +15,23 @@ export const sceneRanges = {
 
 export type StoryScene = keyof typeof sceneRanges;
 
-/** The scenes in 3D so far, in order. The still sections carry on from here. */
-export const builtScenes = ["mark", "line", "print", "outdoor"] as const satisfies readonly StoryScene[];
+/** The scenes in 3D, in order. All eight are built. */
+export const builtScenes = [
+  "mark",
+  "line",
+  "print",
+  "outdoor",
+  "media",
+  "events",
+  "screen",
+  "end",
+] as const satisfies readonly StoryScene[];
 
 /** How far the 3D story is built. */
-export const builtTo = sceneRanges.outdoor[1];
+export const builtTo = sceneRanges.end[1];
+
+/** From here on the story is at its end, so the bottom bar may come back. */
+export const storyEnding = sceneRanges.end[0] + 0.04;
 
 /** When each scene's words are on the screen. */
 const wordsOn: Record<StoryScene, readonly [from: number, to: number]> = {

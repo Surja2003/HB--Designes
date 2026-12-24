@@ -15,8 +15,8 @@ import {
 } from "react";
 import * as THREE from "three";
 import type { DrawingControls } from "@/components/landing/landing-opening";
-import type { StoryView } from "@/components/landing/story-store";
-import { builtScenes, builtTo, tierSettings, wordsSeen, type Tier } from "@/lib/story";
+import { setHoardingSaver, setLoaded, type StoryView } from "@/components/landing/story-store";
+import { builtScenes, builtTo, storyEnding, tierSettings, wordsSeen, type Tier } from "@/lib/story";
 import { finish } from "./focus";
 import { debugLink, frameStats } from "./frame-stats";
 import { Drawing } from "./strokes";
@@ -63,7 +63,7 @@ export default function Stage(props: StageProps) {
       touchDrawing: false,
       trail: [],
       settled: false,
-      words: builtScenes.map(() => ({ quiet: new THREE.Vector4(2, 2, 3, 3), top: 0 })),
+      words: builtScenes.map(() => ({ quiet: new THREE.Vector4(2, 2, 3, 3), top: 0, rect: new THREE.Vector4(2, 2, 3, 3) })),
       headerBottom: 77,
       behindHeader: "dark",
     }),
@@ -149,12 +149,15 @@ function Picture({
       // The logo stamp is a shape, but later scenes paint lettering.
       await document.fonts.ready;
       if (cancelled) return;
+      setLoaded(0.5);
       made = new World(gl, scene, firstTier.current, drawing);
+      setLoaded(0.65);
       made.resize(gl.domElement.clientWidth, gl.domElement.clientHeight, input.words);
       made.update(input, 0);
       // Build the shaders before anyone sees the scene, so it starts smoothly.
       await made.prepare();
       if (cancelled) return;
+      setLoaded(0.9);
       set({ camera: made.camera });
       setWorld(made);
     })().catch(() => {
@@ -172,6 +175,13 @@ function Picture({
     world?.setTier(tier);
   }, [world, tier]);
 
+
+  // The page's Save button asks the world for the finished street.
+  useEffect(() => {
+    if (!world) return;
+    setHoardingSaver(() => world.saveHoarding());
+    return () => setHoardingSaver(null);
+  }, [world]);
 
   useEffect(() => {
     const page = controls.current;
@@ -281,7 +291,7 @@ function Conductor({
       // stand on its own.
       const leaving = page.top + page.height - window.scrollY < page.screen - 1;
       onView({
-        active: !leaving && input.progress < builtTo,
+        active: !leaving && input.progress < storyEnding,
         running: true,
         tone: leaving ? "past" : input.behindHeader,
       });
@@ -323,6 +333,7 @@ function Conductor({
         if (!words) return;
         const box = headline.getBoundingClientRect();
         words.top = box.top - area.top;
+        words.rect.set(x(box.left), y(box.bottom), x(box.right), y(box.top));
         words.quiet.set(
           x(box.left) - 0.02,
           y(box.bottom) - 0.02,
