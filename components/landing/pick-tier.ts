@@ -4,44 +4,53 @@ const software = /swiftshader|llvmpipe|software|basic render/i;
 const strongGraphics =
   /nvidia|geforce|rtx|gtx|quadro|radeon (rx|pro)|apple m\d|apple gpu|arc\(tm\)|intel arc/i;
 
+export type Choice = { tier: StartingTier; reason: string };
+
 /**
  * Chooses where to start from the kind of device, its memory and a short hidden
- * test drawing. The frame rate has the last word later on.
+ * test drawing. The frame rate has the last word later on. The reason is for the
+ * debug panel, so a still page never leaves anyone guessing.
  */
-export function pickTier(): StartingTier {
+export function pickTier(): Choice {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    return "still";
+    return { tier: "still", reason: "this device asks for less motion" };
   }
   const connection = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection;
-  if (connection?.saveData) return "still";
+  if (connection?.saveData) return { tier: "still", reason: "data saver is on" };
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const gl = canvas.getContext("webgl2", { powerPreference: "high-performance" });
-  if (!gl) return "still";
+  if (!gl) return { tier: "still", reason: "no WebGL 2" };
 
   try {
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     const name = String(
       gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
     );
-    if (software.test(name)) return "still";
+    if (software.test(name)) {
+      return { tier: "still", reason: "no graphics chip, drawing in software" };
+    }
 
     const memory = (navigator as Navigator & { deviceMemory?: number })
       .deviceMemory;
     const cores = navigator.hardwareConcurrency || 4;
     const touch = window.matchMedia("(hover: none), (pointer: coarse)").matches;
     const small = Math.min(window.screen.width, window.screen.height) < 700;
-
     const cost = testDrawing(gl);
-    const weak = (memory !== undefined && memory <= 2) || cores <= 2 || cost > 40;
-    if (weak) return "low";
-    if (touch || small || cost > 14 || !strongGraphics.test(name)) {
-      return "medium";
+    const test = `test drawing ${cost.toFixed(0)} ms`;
+
+    if (memory !== undefined && memory <= 2) return { tier: "low", reason: "2 GB of memory or less" };
+    if (cores <= 2) return { tier: "low", reason: "two processor cores or fewer" };
+    if (cost > 40) return { tier: "low", reason: test };
+    if (touch || small) return { tier: "medium", reason: `a phone or tablet, ${test}` };
+    if (cost > 14) return { tier: "medium", reason: test };
+    if (!strongGraphics.test(name)) {
+      return { tier: "medium", reason: `built-in graphics, ${test}` };
     }
-    return "high";
+    return { tier: "high", reason: `strong graphics, ${test}` };
   } finally {
     // One context at a time: let this go before the real one is made.
     gl.getExtension("WEBGL_lose_context")?.loseContext();

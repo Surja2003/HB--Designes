@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { castShadowGlsl, type CastShadow } from "./cast-shadow";
 
 /**
  * The dark sheet behind the pencil. It is slate-coloured paper with ripples
@@ -17,13 +18,9 @@ export class SlateSheet {
     uGlow: { value: 1 },
     uInk: { value: 1 },
     uQuiet: { value: new THREE.Vector4(2, 2, 3, 3) },
-    uTip: { value: new THREE.Vector3() },
-    uMiddle: { value: new THREE.Vector3() },
-    uEnd: { value: new THREE.Vector3() },
-    uContact: { value: 1 },
   };
 
-  constructor(paper: THREE.Texture) {
+  constructor(paper: THREE.Texture, cast: CastShadow) {
     this.uniforms.uPaper.value = paper;
     const material = new THREE.MeshStandardMaterial({
       color: "#373C42",
@@ -34,7 +31,7 @@ export class SlateSheet {
     });
 
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, cast.uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vSheet;\nvarying vec4 vClip;")
         .replace(
@@ -51,25 +48,14 @@ export class SlateSheet {
           uniform sampler2D uStrokes;
           uniform vec4 uArea;
           uniform vec4 uQuiet;
-          uniform float uTime, uRipple, uGlow, uInk, uContact;
-          uniform vec3 uTip, uMiddle, uEnd;
+          uniform float uTime, uRipple, uGlow, uInk;
+          ${castShadowGlsl}
 
           float graphite;
           float ringLight;
           float ringSlope;
           vec2 ringAway;
-          vec4 fibre;
-
-          // Darkness under a stretch of the pencil, softer the higher it is.
-          float under(vec3 a, vec3 b) {
-            vec3 ab = b - a;
-            float t = clamp(dot(vSheet - a, ab) / max(dot(ab, ab), 1e-5), 0.0, 1.0);
-            vec3 p = a + ab * t;
-            float high = max(p.z - 0.4, 0.0);
-            float wide = 0.5 + high * 0.75;
-            float d = distance(vSheet.xy, p.xy);
-            return exp(-d * d / (wide * wide)) / (1.0 + high * 1.15);
-          }`,
+          vec4 fibre;`,
         )
         .replace(
           "#include <color_fragment>",
@@ -83,7 +69,7 @@ export class SlateSheet {
           ringSlope = cos(phase) * reach;
           ringLight = (0.5 + 0.5 * wave) * reach;
 
-          diffuseColor.rgb *= 1.02 + 0.44 * (fibre.a - 0.5) + 0.1 * (fibre.b - 0.5);
+          diffuseColor.rgb *= 1.26 + 0.44 * (fibre.a - 0.5) + 0.1 * (fibre.b - 0.5);
           diffuseColor.rgb *= 1.0 + ringLight * 0.34;
 
           // The four print colours, as thin ink soaked into the sheet.
@@ -108,10 +94,9 @@ export class SlateSheet {
           // Two sizes of tooth: the weave of the sheet, and its finest hairs.
           float tooth = texture2D(uPaper, vSheet.xy * 1.05 + 0.37).a * 0.62
                       + texture2D(uPaper, vSheet.yx * 2.3 + 0.11).a * 0.38;
-          graphite = smoothstep(-0.05, 0.34, laid * 1.02 - (1.0 - tooth) * 1.22) * open * uInk;
+          graphite = smoothstep(-0.05, 0.34, laid * 1.02 - (1.0 - tooth) * 1.02) * open * uInk;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.45, 0.49), graphite * (0.62 + 0.3 * laid));
-          float shade = max(under(uTip, uMiddle), under(uMiddle, uEnd));
-          diffuseColor.rgb *= 1.0 - 0.62 * uContact * shade;`,
+          diffuseColor.rgb *= 1.0 - castShade(vSheet.xy);`,
         )
         .replace(
           "#include <roughnessmap_fragment>",
@@ -131,7 +116,6 @@ export class SlateSheet {
     };
 
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(90, 70), material);
-    this.mesh.receiveShadow = true;
   }
 
   dispose() {

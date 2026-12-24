@@ -5,11 +5,16 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button";
 import { darkOpeningId } from "@/lib/dark-opening";
 import { builtTo, lowerTier, storyLength, type StartingTier } from "@/lib/story";
-import { pickTier } from "./pick-tier";
+import { pickTier, type Choice } from "./pick-tier";
 import { setStoryActive } from "./story-store";
 import { StillBoundary } from "./still-boundary";
 
 const Stage = dynamic(() => import("@/components/three/stage"), { ssr: false });
+
+const DebugPanel =
+  process.env.NODE_ENV === "production"
+    ? null
+    : dynamic(() => import("./debug-panel"), { ssr: false });
 
 /** Set by the page's own controls and read by the 3D on every frame. */
 export type DrawingControls = {
@@ -40,13 +45,16 @@ export function LandingOpening({
   const controls = useRef<DrawingControls>({ drawing: false, clear: () => {} });
 
   const [tier, setTier] = useState<StartingTier>("still");
+  const [reason, setReason] = useState("still choosing");
+  const [debug, setDebug] = useState(false);
   const [ready, setReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [drawing, setDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
   const story = tier !== "still" && ready;
 
-  const fallBack = useCallback(() => {
+  const fallBack = useCallback((why: string) => {
+    setReason(why);
     setStoryActive(false);
     setReady(false);
     setTier("still");
@@ -57,7 +65,11 @@ export function LandingOpening({
     let cancelled = false;
     const start = () => {
       const run = () => {
-        if (!cancelled) setTier(startingTier());
+        if (cancelled) return;
+        const choice = startingTier();
+        setReason(choice.reason);
+        setTier(choice.tier);
+        setDebug(DebugPanel !== null && new URLSearchParams(window.location.search).has("debug"));
       };
       if ("requestIdleCallback" in window) {
         requestIdleCallback(run, { timeout: 1200 });
@@ -69,7 +81,7 @@ export function LandingOpening({
     else window.addEventListener("load", start, { once: true });
 
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onCalm = () => calm.matches && fallBack();
+    const onCalm = () => calm.matches && fallBack("this device asks for less motion");
     calm.addEventListener("change", onCalm);
     return () => {
       cancelled = true;
@@ -97,9 +109,13 @@ export function LandingOpening({
     }
   }, [story]);
 
+  const onFail = useCallback(() => fallBack("the 3D could not start"), [fallBack]);
   const onReady = useCallback(() => setReady(true), []);
   const onSlow = useCallback(
-    () => setTier((now) => (now === "still" ? now : lowerTier[now])),
+    () => {
+      setReason("frames were slow for two seconds");
+      setTier((now) => (now === "still" ? now : lowerTier[now]));
+    },
     [],
   );
 
@@ -111,7 +127,7 @@ export function LandingOpening({
 
   // Lost graphics: try once more from the beginning, then stay still.
   const onLost = useCallback(() => {
-    if (attempt > 0) fallBack();
+    if (attempt > 0) fallBack("the graphics were lost twice");
     else setAttempt(1);
   }, [attempt, fallBack]);
 
@@ -136,7 +152,7 @@ export function LandingOpening({
           <div
             className={`absolute inset-0 transition-opacity duration-500 ${ready ? "" : "opacity-0"}`}
           >
-            <StillBoundary key={attempt} onFail={fallBack}>
+            <StillBoundary key={attempt} onFail={onFail}>
               <Stage
                 key={attempt}
                 tier={tier}
@@ -146,7 +162,7 @@ export function LandingOpening({
                 onReady={onReady}
                 onSlow={onSlow}
                 onLost={onLost}
-                onFail={fallBack}
+                onFail={onFail}
                 onDrawn={setHasDrawn}
                 onScreen={setStoryActive}
               />
@@ -196,20 +212,23 @@ export function LandingOpening({
           </div>
         </div>
       ) : null}
+      {debug && DebugPanel ? (
+        <DebugPanel tier={tier} reason={reason} running={story} section={section} />
+      ) : null}
     </section>
   );
 }
 
-function startingTier(): StartingTier {
+function startingTier(): Choice {
   if (process.env.NODE_ENV !== "production") {
     const asked = new URLSearchParams(window.location.search).get("tier");
     if (asked === "high" || asked === "medium" || asked === "low" || asked === "still") {
-      return asked;
+      return { tier: asked, reason: "chosen in the address" };
     }
   }
   try {
     return pickTier();
   } catch {
-    return "still";
+    return { tier: "still", reason: "the graphics test failed" };
   }
 }

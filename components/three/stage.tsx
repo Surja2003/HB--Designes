@@ -16,17 +16,12 @@ import {
 import * as THREE from "three";
 import type { DrawingControls } from "@/components/landing/landing-opening";
 import { builtTo, tierSettings, type Tier } from "@/lib/story";
-import { frameStats } from "./frame-stats";
+import { debugLink, frameStats } from "./frame-stats";
 import { Drawing } from "./strokes";
 import { installToneCurve } from "./tone";
 import { World, type Input } from "./world";
 
 const Effects = dynamic(() => import("./effects"), { ssr: false });
-const DebugPanel =
-  process.env.NODE_ENV === "production"
-    ? null
-    : dynamic(() => import("./debug-panel"), { ssr: false });
-
 type StageProps = {
   tier: Tier;
   section: RefObject<HTMLElement | null>;
@@ -70,6 +65,7 @@ export default function Stage(props: StageProps) {
       quiet: new THREE.Vector4(2, 2, 3, 3),
       settled: false,
       wordsTop: 0,
+      headerBottom: 77,
     }),
     [],
   );
@@ -175,7 +171,10 @@ function Picture({
 
   useFrame((_, delta) => {
     if (!world) return;
-    if (process.env.NODE_ENV !== "production") measure(gl);
+    if (process.env.NODE_ENV !== "production") {
+      measure(gl);
+      debugLink.world = world;
+    }
     input.touchDrawing = controls.current.drawing;
     // Does nothing unless the screen, the headline or the tier has changed.
     world.resize(size.width, size.height, input.wordsTop);
@@ -199,15 +198,14 @@ function Conductor({
   tier,
   section,
   quiet,
+  controls,
   input,
   advance,
   onSlow,
   onLost,
   onScreen,
 }: StageProps & { input: Input; advance: (time: number) => void }) {
-  const [debug] = useState(
-    () => DebugPanel !== null && new URLSearchParams(window.location.search).has("debug"),
-  );
+  const [debug] = useState(() => new URLSearchParams(window.location.search).has("debug"));
   const held = useRef<number | null>(null);
   const tierNow = useRef(tier);
   useEffect(() => {
@@ -254,6 +252,8 @@ function Conductor({
       const x = (value: number) => ((value - area.left) / area.width) * 2 - 1;
       const y = (value: number) => 1 - ((value - area.top) / area.height) * 2;
       input.wordsTop = box.top - area.top;
+      input.headerBottom =
+        document.querySelector("header")?.offsetHeight ?? input.headerBottom;
       input.quiet.set(
         x(box.left) - 0.02,
         y(box.bottom) - 0.02,
@@ -286,7 +286,12 @@ function Conductor({
       return !behindWords && over?.closest("[data-quiet], a, button") === null;
     };
     let starts = true;
-    const locate = (event: PointerEvent) => {
+    let lastAt = 0;
+    /**
+     * Takes every position the browser saw, including the ones it folded into
+     * one event because the page was busy.
+     */
+    const trace = (event: PointerEvent) => {
       const { pointer } = input;
       const here = place(event);
       pointer.x = here.x;
@@ -294,28 +299,49 @@ function Conductor({
       pointer.inside = isClear(here, event);
       pointer.movedAt = input.time;
       input.touch = event.pointerType !== "mouse";
-      if (!input.touch || !input.touchDrawing || !pointer.pressed) return;
-      const all = event.getCoalescedEvents?.() ?? [];
-      for (const each of all.length > 0 ? all : [event]) {
+      if (input.touch && !(controls.current.drawing && pointer.pressed)) {
+        starts = true;
+        return;
+      }
+      const folded = event.getCoalescedEvents?.() ?? [];
+      for (const each of folded.length > 0 ? folded : [event]) {
         const at = place(each);
-        const clear = isClear(at, event);
-        if (clear) input.trail.push({ ...at, starts });
-        starts = !clear;
+        if (!isClear(at, event)) {
+          starts = true;
+          continue;
+        }
+        if (each.timeStamp - lastAt > 900 && !pointer.pressed) starts = true;
+        lastAt = each.timeStamp;
+        input.trail.push({
+          ...at,
+          at: each.timeStamp,
+          weight:
+            each.pointerType === "pen" && each.pressure > 0
+              ? 0.45 + each.pressure * 0.55
+              : input.touch
+                ? 0.86
+                : pointer.pressed
+                  ? 1
+                  : 0.74,
+          starts,
+        });
+        starts = false;
       }
     };
     const press = (event: PointerEvent) => {
       input.pointer.pressed = true;
       starts = true;
-      locate(event);
+      trace(event);
     };
     const release = () => {
       input.pointer.pressed = false;
     };
     const leave = () => {
+      starts = true;
       input.pointer.inside = false;
       input.pointer.pressed = false;
     };
-    element.addEventListener("pointermove", locate, { passive: true });
+    element.addEventListener("pointermove", trace, { passive: true });
     element.addEventListener("pointerdown", press, { passive: true });
     window.addEventListener("pointerup", release);
     window.addEventListener("pointercancel", leave);
@@ -361,15 +387,23 @@ function Conductor({
     readProgress();
     placeQuiet();
     if (process.env.NODE_ENV !== "production") {
-      // For taking stills and comparing frames while developing.
-      Object.assign(window, { __story: { input, held, drawing, frameStats } });
+      // For the debug panel, for stills, and for comparing frames.
+      debugLink.input = input;
+      debugLink.held = held;
+      const toScreen = (x: number, y: number) => {
+        const at = new THREE.Vector3(x, y, 0).project(debugLink.world!.camera);
+        const area = canvas.getBoundingClientRect();
+        return [((at.x + 1) / 2) * area.width, ((1 - at.y) / 2) * area.height];
+      };
+      Object.assign(window, { __story: { input, held, drawing, frameStats, toScreen } });
     }
 
     return () => {
+      debugLink.input = null;
       canvas.removeEventListener("webglcontextlost", lost);
       gsap.ticker.remove(frame);
       gsap.ticker.remove(smooth);
-      element.removeEventListener("pointermove", locate);
+      element.removeEventListener("pointermove", trace);
       element.removeEventListener("pointerdown", press);
       element.removeEventListener("pointerleave", leave);
       window.removeEventListener("pointerup", release);
@@ -378,9 +412,7 @@ function Conductor({
       trigger.kill();
       lenis.destroy();
     };
-  }, [section, quiet, input, advance, onSlow, onLost, onScreen, debug]);
+  }, [section, quiet, controls, input, advance, onSlow, onLost, onScreen, debug]);
 
-  return debug && DebugPanel ? (
-    <DebugPanel tier={tier} input={input} section={section} held={held} />
-  ) : null;
+  return null;
 }

@@ -67,7 +67,10 @@ export function HeaderShell({ children }: { children: ReactNode }) {
         dark && story ? "bg-transparent!" : ""
       } ${
         atTop ? "" : "transition-transform duration-300 ease-(--ease-out)"
-      } ${hidden ? "-translate-y-full" : ""}`}
+      } ${
+        // During the story it stays, because it holds the only Call button.
+        hidden && !story ? "-translate-y-full" : ""
+      }`}
     >
       {children}
     </header>

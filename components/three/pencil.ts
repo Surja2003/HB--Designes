@@ -48,6 +48,11 @@ export function spinePoint(s: number, target: THREE.Vector3): THREE.Vector3 {
   return target.set(x, y, 0);
 }
 
+/** Roughly half the pencil's width at a distance from the tip. For shadows. */
+export function pencilHalfWidth(s: number): number {
+  return Math.min(0.5, cone(Math.max(0, s)));
+}
+
 /** Half width in each direction: an eight-sided rod with softened corners. */
 function outline(theta: number): number {
   const step = (Math.PI * 2) / faces;
@@ -226,7 +231,12 @@ export class Pencil {
         roughnessMap: lacquer.surface,
         metalnessMap: lacquer.surface,
         clearcoat: 0.6,
-        clearcoatRoughness: 0.12,
+        clearcoatRoughness: 0.3,
+        // A fill light for the lacquer alone, set by `fill`. It keeps the brand
+        // red and yellow true while the room around them is still dark.
+        emissive: "#ffffff",
+        emissiveMap: lacquer.map,
+        emissiveIntensity: 0,
       }),
     );
 
@@ -279,6 +289,16 @@ export class Pencil {
         sheenColor: new THREE.Color("#ffffff"),
       }),
     );
+  }
+
+  /** Brightness of the lacquer's own fill light. */
+  set fill(value: number) {
+    for (const mesh of this.group.children) {
+      const { material } = mesh as THREE.Mesh;
+      if (material instanceof THREE.MeshPhysicalMaterial && material.emissiveMap) {
+        material.emissiveIntensity = value;
+      }
+    }
   }
 
   private add(geometry: THREE.BufferGeometry, material: THREE.Material) {

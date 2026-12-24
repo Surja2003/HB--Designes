@@ -7,7 +7,7 @@ export function startingValues() {
     /** Camera distance, as a share of its place at the start. */
     dolly: 1,
     /** How far the pencil hangs above the sheet. */
-    height: 1.55,
+    height: 0.34,
     /** How much of its idle sway is left. */
     sway: 1,
     /** 0 is leaning back, 1 is upright and ready to go down. */
@@ -15,6 +15,8 @@ export function startingValues() {
     ripple: 1,
     glow: 1,
     key: 1,
+    /** Fill light on the lacquer alone. */
+    fill: 0.33,
     /** Above a half, the visitor can draw. */
     canDraw: 1,
   };
@@ -38,7 +40,7 @@ export function buildTimeline(values: StoryValues): gsap.core.Timeline {
     .to(values, { canDraw: 0, duration: span(0.62, 0.7) }, at(0.62))
     .to(values, { sway: 0.25, duration: span(0.5, 0.9), ease: "sine.inOut" }, at(0.5))
     .to(values, { ready: 1, duration: span(0.55, 1), ease: "sine.inOut" }, at(0.55))
-    .to(values, { height: 0.42, duration: span(0.6, 1), ease: "sine.inOut" }, at(0.6))
+    .to(values, { height: 0.2, duration: span(0.6, 1), ease: "sine.inOut" }, at(0.6))
     .to(values, { key: 1.22, duration: span(0.55, 1), ease: "sine.inOut" }, at(0.55))
     .to(values, { ripple: 0.62, glow: 0.72, duration: span(0.6, 1), ease: "sine.inOut" }, at(0.6));
 
