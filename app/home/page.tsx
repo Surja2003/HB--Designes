@@ -14,7 +14,7 @@ import { contact, home, process } from "@/content/pages";
 import { services } from "@/content/services";
 import { enquiryHref } from "@/content/site";
 import { brands, projects } from "@/content/work";
-import { visibleFacts } from "@/lib/facts";
+import { confirmedFacts, visibleFacts } from "@/lib/facts";
 
 export const metadata: Metadata = {
   title: home.title,
@@ -32,7 +32,7 @@ const places = [
 ];
 
 export default function HomePage() {
-  const work = visibleFacts(projects).slice(0, places.length);
+  const work = confirmedFacts(projects).slice(0, places.length);
   const shownBrands = visibleFacts(brands);
 
   return (

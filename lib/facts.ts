@@ -22,6 +22,14 @@ export function visibleFacts<T>(facts: readonly Fact<T>[]): Fact<T>[] {
   return facts.filter(isVisible);
 }
 
+/**
+ * Client projects. A grey card in place of a project helps nobody, so these
+ * show only once confirmed, in development too. CONFIRM.md lists what is open.
+ */
+export function confirmedFacts<T>(facts: readonly Fact<T>[]): Fact<T>[] {
+  return facts.filter((fact) => fact.confirmed);
+}
+
 export function unconfirmed<T>(value: T): Fact<T> {
   return { value, confirmed: false };
 }

@@ -5,18 +5,18 @@ import { ContactStrip } from "@/components/sections/contact-strip";
 import { SiteImage } from "@/components/ui/site-image";
 import { TextLink } from "@/components/ui/text-link";
 import { projects } from "@/content/work";
-import { visibleFacts } from "@/lib/facts";
+import { confirmedFacts } from "@/lib/facts";
 
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return visibleFacts(projects).map(({ value }) => ({ slug: value.slug }));
+  return confirmedFacts(projects).map(({ value }) => ({ slug: value.slug }));
 }
 
 type Props = { params: Promise<{ slug: string }> };
 
 const find = (slug: string) =>
-  visibleFacts(projects).find(({ value }) => value.slug === slug);
+  confirmedFacts(projects).find(({ value }) => value.slug === slug);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const project = find((await params).slug)?.value;
@@ -29,7 +29,7 @@ export default async function ProjectPage({ params }: Props) {
   if (!project) notFound();
 
   const { title, type, client, did, result, images } = project.value;
-  const all = visibleFacts(projects);
+  const all = confirmedFacts(projects);
   const next =
     all[(all.findIndex(({ value }) => value.slug === slug) + 1) % all.length];
 

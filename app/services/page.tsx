@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { Sketch } from "@/components/brand/sketch";
+import { ScenePicture } from "@/components/ui/scene-picture";
 import { PageHero } from "@/components/sections/page-hero";
 import { Icon } from "@/components/ui/icon";
 import { services } from "@/content/services";
@@ -54,9 +54,12 @@ export default function ServicesPage() {
                     />
                   </p>
                 </div>
-                <Sketch
-                  name={service.slug}
-                  className={`col-span-3 w-full md:col-span-4 ${
+                <ScenePicture
+                  slug={service.slug}
+                  small
+                  priority={index === 0}
+                  sizes="(width >= 48rem) 34vw, 90vw"
+                  className={`col-span-4 md:col-span-4 ${
                     index % 2 === 0
                       ? "md:col-start-9"
                       : "md:col-start-1 md:row-start-1"

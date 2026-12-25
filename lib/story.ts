@@ -38,7 +38,8 @@ export const storyEnding = sceneRanges.end[0] + 0.04;
  * before it ends by turning into it.
  */
 export const setStarts: Record<Exclude<StoryScene, "mark" | "line">, number> = {
-  print: 0.24,
+  // A clean cut from the finished symbol to the first card in the air.
+  print: 0.262,
   outdoor: 0.38,
   media: 0.562,
   events: 0.66,

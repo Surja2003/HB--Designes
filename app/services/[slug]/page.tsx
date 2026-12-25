@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 import { Sketch } from "@/components/brand/sketch";
+import { ScenePicture } from "@/components/ui/scene-picture";
 import { ContactStrip } from "@/components/sections/contact-strip";
 import { ProjectCard } from "@/components/sections/project-card";
 import { ButtonLink } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import { floor } from "@/content/floor";
 import { findService, services } from "@/content/services";
 import { site } from "@/content/site";
 import { projects } from "@/content/work";
-import { visibleFacts } from "@/lib/facts";
+import { confirmedFacts } from "@/lib/facts";
 
 export const dynamicParams = false;
 
@@ -31,7 +32,7 @@ export default async function ServicePage({ params }: Props) {
   const service = findService((await params).slug);
   if (!service) notFound();
 
-  const related = visibleFacts(projects)
+  const related = confirmedFacts(projects)
     .filter(({ value }) => service.related.includes(value.type))
     .slice(0, 3);
   const enquire = `/contact?service=${service.slug}#enquiry`;
@@ -71,10 +72,10 @@ export default async function ServicePage({ params }: Props) {
             </ButtonLink>
           </div>
         </div>
-        <Sketch
-          name={service.slug}
-          className="col-span-4 w-full max-w-sm md:col-span-4"
-        />
+        <div className="col-span-4 md:col-span-4">
+          <ScenePicture slug={service.slug} sizes="(width >= 48rem) 34vw, 90vw" priority />
+          <Sketch name={service.slug} className="mt-6 w-full max-w-[12rem]" />
+        </div>
       </div>
 
       <section className="wrap grid-page gap-y-12 border-t border-rule py-14 md:py-20">

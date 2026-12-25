@@ -386,7 +386,7 @@ export class PrintSet implements Scenery {
     booth.film(shoot, shot, share, "left", 0.16, 0.22);
 
     // Stone shows as the first card lands. At the end it all goes back to page.
-    this.white.value = 1 - between(share, 0.06, 0.24) + between(share, 0.9, 0.99);
+    this.white.value = 1 - between(share, 0.1, 0.24) + between(share, 0.95, 0.998);
 
     // The strip comes down, then is used up as the cards are cut from it.
     this.ribbon.uniforms.uFrom.value = between(share, 0.1, 0.5);
@@ -419,7 +419,7 @@ export class PrintSet implements Scenery {
       this.cards.setMatrixAt(i, this.matrix);
       // Curled while it flies, nearly flat on the stone, flat into the page.
       const curl = lerp(1.7, 0.16, share > lands ? flatten : eased * 0.6);
-      this.curl.setX(i, curl * (1 - between(share, 0.9, 0.98)) / cw);
+      this.curl.setX(i, curl * (1 - between(share, 0.95, 0.99)) / cw);
     });
     this.cards.instanceMatrix.needsUpdate = true;
     this.curl.needsUpdate = true;
@@ -428,7 +428,7 @@ export class PrintSet implements Scenery {
     const draws = between(share, 0.4, 0.55);
     this.dieLine.drawn = draws;
     this.dieLine.uniforms.uOpacity.value = 1 - between(share, 0.62, 0.7);
-    const unfold = between(share, 0.88, 0.96);
+    const unfold = between(share, 0.93, 0.99);
     for (const { pivot, axis, sign, from, to } of this.panels) {
       const angle = snap(clamp((share - from) / (to - from), 0, 1)) * (1 - unfold) * (Math.PI / 2) * sign;
       if (axis === "x") pivot.rotation.x = angle;

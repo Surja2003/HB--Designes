@@ -101,8 +101,8 @@ export function buildTimeline(values: StoryValues): gsap.core.Timeline {
   const street = (share: number) => rises + (holds - rises) * share;
   const takes = (a: number, b: number) => (holds - rises) * (b - a);
   timeline
-    .to(values, { page: 0, duration: takes(0.02, 0.24), ease: "sine.in" }, street(0.02))
-    .to(values, { stand: 1, duration: takes(0.03, 0.42) }, street(0.03))
+    .to(values, { page: 0, duration: takes(0, 0.18), ease: "sine.out" }, street(0))
+    .to(values, { stand: 1, duration: takes(0, 0.4) }, street(0))
     .to(values, { dusk: 1, duration: takes(0.44, 0.76), ease: "sine.inOut" }, street(0.44))
     .to(values, { windows: 1, duration: takes(0.52, 0.8) }, street(0.52))
     .to(values, { paint: 1, duration: takes(0.5, 0.79) }, street(0.5))

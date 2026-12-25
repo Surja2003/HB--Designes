@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { Sketch } from "@/components/brand/sketch";
+import { ScenePicture } from "@/components/ui/scene-picture";
 import { PageHero } from "@/components/sections/page-hero";
 import { ProjectCard } from "@/components/sections/project-card";
 import { ButtonLink } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { workPage } from "@/content/pages";
 import { services } from "@/content/services";
 import { enquiryHref, site } from "@/content/site";
 import { projects, projectTypes, type ProjectType } from "@/content/work";
-import { visibleFacts } from "@/lib/facts";
+import { confirmedFacts } from "@/lib/facts";
 
 export const metadata: Metadata = {
   title: workPage.title,
@@ -51,9 +51,12 @@ function NothingYet() {
                 } as CSSProperties
               }
             >
-              <span className="block border border-rule bg-white p-4 md:p-8">
-                <Sketch name={service.slug} className="w-full" />
-              </span>
+              <ScenePicture
+                slug={service.slug}
+                small
+                sizes="(width >= 48rem) 31vw, 46vw"
+                className="transition-transform duration-300 group-hover:-translate-y-1"
+              />
               <span className="display-3 mt-3 block text-[clamp(1rem,0.85rem+0.7vw,1.5rem)]! underline-offset-4 group-hover:underline">
                 {service.name}
               </span>
@@ -72,7 +75,7 @@ export default async function WorkPage({ searchParams }: Props) {
   const types = Object.entries(projectTypes) as [ProjectType, string][];
   const chosen = types.find(([, key]) => key === type)?.[0];
 
-  const all = visibleFacts(projects);
+  const all = confirmedFacts(projects);
   const shown = chosen
     ? all.filter(({ value }) => value.type === chosen)
     : all;
