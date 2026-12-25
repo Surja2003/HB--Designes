@@ -273,7 +273,8 @@ function Conductor({
     let slowFrames = 0;
     let settling = 0;
     const frame = (time: number) => {
-      if (document.hidden || !state.onScreen) {
+      // Someone may have refreshed far below the story. It must still take over.
+      if (document.hidden || (!state.onScreen && element.dataset.story === "on")) {
         last = 0;
         return;
       }

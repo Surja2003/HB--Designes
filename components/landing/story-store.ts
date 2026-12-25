@@ -62,6 +62,26 @@ export async function saveHoardingPicture(): Promise<Blob | null> {
   return hoardingSaver ? hoardingSaver() : null;
 }
 
+/**
+ * Whether the visitor has just come back, by Back, Forward or a refresh. This
+ * file is part of every page, so it hears of it wherever they were.
+ */
+let cameBack = -Infinity;
+if (typeof window !== "undefined") {
+  const [arrival] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (arrival && arrival.type !== "navigate") cameBack = performance.now();
+  window.addEventListener("popstate", () => {
+    cameBack = performance.now();
+  });
+}
+
+/** True once for each return. Later scrolling is the visitor's own. */
+export function hasJustReturned(): boolean {
+  const recent = performance.now() - cameBack < 15000;
+  cameBack = -Infinity;
+  return recent;
+}
+
 /** How far the landing has loaded, from 0 to 1, for the registration loader. */
 let loaded = 0;
 const loadListeners = new Set<() => void>();

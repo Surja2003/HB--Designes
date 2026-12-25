@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { darkOpeningId } from "@/lib/dark-opening";
 import { builtTo, lowerTier, sceneAt, sceneRest, storyLength, type StartingTier, type StoryScene, type Tier } from "@/lib/story";
 import { pickTier, type Choice } from "./pick-tier";
-import { setLoaded, setStoryView } from "./story-store";
+import { hasJustReturned, setLoaded, setStoryView } from "./story-store";
 import { StillBoundary } from "./still-boundary";
 
 const Stage = dynamic(() => import("@/components/three/stage"), { ssr: false });
@@ -67,6 +67,8 @@ export function LandingOpening({
 
   /** Where the story's foot was on the screen just before that. */
   const lastBottom = useRef(0);
+  /** Where a visitor who refreshed, or came back, was before. */
+  const returning = useRef<number | null>(null);
   /** The scene being read when the page changes shape, to find it again. */
   const reading = useRef<StoryScene | "after" | null>(null);
 
@@ -128,9 +130,18 @@ export function LandingOpening({
   useLayoutEffect(() => {
     const element = section.current;
     const place = reading.current;
+    const before = returning.current;
     reading.current = null;
-    if (!element || !place) return;
+    returning.current = null;
+    if (!element) return;
     const top = element.getBoundingClientRect().top + window.scrollY;
+    if (story && before !== null) {
+      // Up to 1 is a share of the story. Beyond it, pixels into the main site.
+      const length = element.offsetHeight - window.innerHeight;
+      window.scrollTo({ top: top + Math.min(1, before) * length + Math.max(0, before - 1), behavior: "instant" });
+      return;
+    }
+    if (!place) return;
     if (place === "after") {
       window.scrollBy({ top: element.getBoundingClientRect().bottom - lastBottom.current, behavior: "instant" });
     } else if (story) {
@@ -147,6 +158,33 @@ export function LandingOpening({
     setReason(why);
     setTier("film");
   }, []);
+  // Remembered for a refresh and for the Back button. The browser only keeps a
+  // number of pixels, and the still page is not as long as the story.
+  useEffect(() => {
+    if (!story) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const note = () => {
+      timer = undefined;
+      const element = section.current;
+      if (!element?.isConnected) return;
+      const y = window.scrollY;
+      const gone = y - (element.getBoundingClientRect().top + y);
+      const length = element.offsetHeight - window.innerHeight;
+      const at = gone <= length ? gone / length : 1 + gone - length;
+      try {
+        sessionStorage.setItem(placeKey, JSON.stringify(at));
+      } catch {
+        // Private browsing may refuse. The nearest scene will do.
+      }
+    };
+    const later = () => (timer ??= setTimeout(note, 120));
+    window.addEventListener("scroll", later, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("scroll", later);
+    };
+  }, [story]);
+
   const onFail = useCallback(() => {
     setLiveTier(null);
     toFilm("the 3D could not start");
@@ -155,7 +193,8 @@ export function LandingOpening({
   const onReady = useCallback(() => {
     const element = section.current;
     if (element && element.dataset.story !== "on") {
-      reading.current = placeInStill(element);
+      returning.current = placeBefore();
+      reading.current = returning.current === null ? placeInStill(element) : null;
       lastBottom.current = element.getBoundingClientRect().bottom;
     }
     setLoaded(1);
@@ -328,6 +367,22 @@ function startingTier(): Choice {
     return pickTier();
   } catch {
     return { tier: "still", reason: "the graphics test failed" };
+  }
+}
+
+const placeKey = "hb-place";
+
+/**
+ * The exact place in the story, if the browser has just put the page back to
+ * where it was. Null for someone who arrives.
+ */
+function placeBefore(): number | null {
+  if (!hasJustReturned() || window.scrollY < 2) return null;
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(placeKey) ?? "null") as number | null;
+    return typeof kept === "number" ? kept : null;
+  } catch {
+    return null;
   }
 }
 

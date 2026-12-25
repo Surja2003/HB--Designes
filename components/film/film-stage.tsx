@@ -101,6 +101,10 @@ class Player {
   private last = 0;
   private heading = 1;
   private before = 0;
+  /** 1 while the page is being scrolled, 0 at rest. */
+  private moving = 0;
+  /** Frames that came late while scrolling. */
+  private late = 0;
 
   // The pencil in the visitor's hand, as a shift from where it rests.
   private readonly shift = { x: 0, y: 0 };
@@ -177,7 +181,9 @@ class Player {
   }
 
   private readonly frame = (time: number) => {
-    if (document.hidden || !this.story.state.onScreen) {
+    // It rests off screen, but not before it has taken over the page: someone
+    // may have refreshed far below it.
+    if (document.hidden || (this.ready && !this.story.state.onScreen)) {
       this.last = 0;
       return;
     }
@@ -188,13 +194,24 @@ class Player {
     input.time += Math.min(passed, 0.1);
     if (!header) return;
 
-    const wanted = Math.round((input.progress / builtTo) * (header.count - 1));
-    if (wanted !== this.before) this.heading = wanted > this.before ? 1 : -1;
-    this.before = wanted;
+    // While the page moves, two neighbouring pictures are blended, so there is
+    // something new on every frame. At rest it settles on a single sharp one.
+    const exact = (input.progress / builtTo) * (header.count - 1);
+    const wanted = Math.round(exact);
+    const speed = Math.abs(exact - this.before);
+    if (speed > 0) this.heading = exact > this.before ? 1 : -1;
+    this.before = exact;
+    // Blending draws twice. A computer that feels that does without it.
+    if (this.ready && speed > 0 && passed > 0.021) this.late++;
+    this.moving += (Math.min(1, speed * 12) - this.moving) * (1 - Math.exp(-passed * 14));
+    if (this.moving < 0.01) this.moving = 0;
     this.unpack(wanted);
 
     const found = this.pictures.nearest("f", wanted);
     if (!found) return;
+    /** From -0.5 to 0.5: how far the moment is from the nearest picture. */
+    const off = found.index === wanted && this.late < 3 ? (exact - wanted) * this.moving : 0;
+    const beside = off === 0 ? null : this.pictures.get("f", wanted + Math.sign(off));
     this.record(found.index);
     const layer = this.header && found.index < header.sheet.length ? this.pictures.get("p", found.index) : null;
     if (found.index < header.sheet.length && !layer) return;
@@ -203,14 +220,15 @@ class Player {
     // Paint only when something is different from the last time.
     const share = this.endShare();
     const painted = this.boardPicture(found.index);
+    const mix = beside ? off : 0;
     const { rect } = this.words[builtScenes.length - 1] as WordsBox;
     const key = [
-      found.index, drawing.version, painted?.index, this.shift.x.toFixed(4), this.shift.y.toFixed(4),
+      found.index, mix.toFixed(3), drawing.version, painted?.index, this.shift.x.toFixed(4), this.shift.y.toFixed(4),
       share.toFixed(4), share > 0 ? `${rect.x} ${rect.y}` : "",
     ].join(" ");
     if (key === this.shown) return;
     this.shown = key;
-    this.paint(found.picture, found.index, layer, painted, share);
+    this.paint(found.picture, found.index, layer, painted, share, beside, mix);
 
     const tone = header.tones[found.index] ?? "dark";
     if (tone !== this.tone) {
@@ -347,6 +365,8 @@ class Player {
     layer: ImageBitmap | null,
     painted: { index: number; picture: ImageBitmap } | null,
     share: number,
+    beside: ImageBitmap | null,
+    mix: number,
   ) {
     const { ctx, header } = this;
     if (!header) return;
@@ -354,18 +374,32 @@ class Player {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (painted && this.board) {
       ctx.drawImage(painted.picture, 0, 0, w, h);
-      this.paintBoard(painted.index);
+      const next = painted.index === index ? this.boards.get("b", index + Math.sign(mix)) : null;
+      this.lay(next, mix);
+      this.paintBoard(painted.index, next ? mix : 0);
     } else {
       ctx.drawImage(picture, 0, 0, w, h);
+      this.lay(beside, mix);
     }
     if (layer) {
       const sheet = header.sheet[index];
       if (sheet) {
-        this.paintStrokes(sheet.plane, sheet.reach);
-        this.placePencil(sheet, layer);
+        // The pencil and the drawing are not blended. They are moved along.
+        const next = header.sheet[index + Math.sign(mix)] ?? sheet;
+        const part = Math.abs(mix);
+        this.paintStrokes(toward(sheet.plane, next.plane, part), lerp(sheet.reach, next.reach, part));
+        this.placePencil(sheet, layer, toward(sheet.tip, next.tip, part) as Point);
       }
     }
     if (share > 0) this.paintEnd(share);
+  }
+
+  /** The neighbouring picture, as far as the moment leans towards it. */
+  private lay(next: ImageBitmap | null, mix: number) {
+    if (!next || mix === 0 || !this.header) return;
+    this.ctx.globalAlpha = Math.abs(mix);
+    this.ctx.drawImage(next, 0, 0, ...this.header.size);
+    this.ctx.globalAlpha = 1;
   }
 
   /** Graphite on slate paper, wherever the white has not yet covered it. */
@@ -411,15 +445,15 @@ class Player {
   }
 
   /** The recorded pencil, moved to the hand and swung clear of the header. */
-  private placePencil(sheet: FilmHeader["sheet"][number], layer: ImageBitmap) {
+  private placePencil(sheet: FilmHeader["sheet"][number], layer: ImageBitmap, rest: Point) {
     const { ctx, header } = this;
     if (!header) return;
     const [w, h] = header.size;
     if (this.shift.x === 0 && this.shift.y === 0) {
-      ctx.drawImage(layer, 0, 0, w, h);
+      ctx.drawImage(layer, (rest[0] - sheet.tip[0]) * w, (rest[1] - sheet.tip[1]) * h, w, h);
       return;
     }
-    const tip: Point = [(sheet.tip[0] + this.shift.x) * w, (sheet.tip[1] + this.shift.y) * h];
+    const tip: Point = [(rest[0] + this.shift.x) * w, (rest[1] + this.shift.y) * h];
     const body: Point = [(sheet.end[0] - sheet.tip[0]) * w, (sheet.end[1] - sheet.tip[1]) * h];
     const { top, scale } = this.fit();
     const line = (this.story.state.headerBottom + 34 - top) / scale;
@@ -434,13 +468,16 @@ class Player {
   }
 
   /** The visitor's strokes going up on the hoarding, in the order they came. */
-  private paintBoard(index: number) {
+  private paintBoard(index: number, mix: number) {
     const { ctx, board, header } = this;
     const hand = this.sprites.get("h");
     if (!board || !header || !hand) return;
-    const plane = board.planes[index - board.first] as Plane;
-    const paint = board.paint[index - board.first] ?? 0;
-    const here = board.here[index - board.first] ?? 0;
+    const now = index - board.first;
+    const next = Math.min(board.planes.length - 1, Math.max(0, now + Math.sign(mix)));
+    const part = Math.abs(mix);
+    const plane = toward(board.planes[now] as Plane, board.planes[next] as Plane, part);
+    const paint = lerp(board.paint[now] ?? 0, board.paint[next] ?? 0, part);
+    const here = lerp(board.here[now] ?? 0, board.here[next] ?? 0, part);
     this.layOut(board);
     const [w, h] = header.size;
     this.paintReplay(ctx, plane, paint, w, h);
@@ -577,6 +614,11 @@ class Player {
     this.boards.close();
     this.sprites.forEach((picture) => picture.close());
   }
+}
+
+/** Part of the way from one list of numbers to another. */
+function toward(a: readonly number[], b: readonly number[], part: number): number[] {
+  return part === 0 ? [...a] : a.map((value, i) => lerp(value, b[i] ?? value, part));
 }
 
 function project(m: Plane, x: number, y: number): Point {
