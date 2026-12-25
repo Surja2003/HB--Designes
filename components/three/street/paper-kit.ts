@@ -148,6 +148,12 @@ export class PaperKit {
   card(shape: THREE.Shape, z: number, thick: number, colour: string, edge = cutEdge, curve = 6, back = false) {
     const outline = shape.extractPoints(curve);
     const rings = [outline.shape, ...outline.holes];
+    // A closed outline ends where it began. The cutter counts that point once.
+    for (const ring of rings) {
+      const first = ring[0];
+      const last = ring.at(-1);
+      if (first && last && ring.length > 1 && first.distanceToSquared(last) < 1e-9) ring.pop();
+    }
     const flat = THREE.ShapeUtils;
     if (flat.isClockWise(outline.shape)) outline.shape.reverse();
     outline.holes.forEach((hole) => {

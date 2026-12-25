@@ -61,7 +61,7 @@ export class StreetSet implements Scenery {
     uCalm.value = smoothstep(share, 0.5, 0.64);
     const ratio = shoot.renderer.getPixelRatio();
     uScreen.value.set(size.width * ratio, size.height * ratio);
-    return share < 0.62 ? "busy" : "dark";
+    return share < 0.6 || share > 1.03 ? "busy" : "dark";
   }
 
   /** Everything but the camera, so the saved picture can use its own. */
@@ -127,12 +127,30 @@ export class StreetSet implements Scenery {
     cast.uniforms.uSlant.value.set(-0.7, 0.55);
   }
 
-  /** Where the finished picture is taken from. */
-  get postcard() {
-    return this.street?.plan.postcard;
-  }
-  get current() {
-    return this.street;
+  /**
+   * Sets up the finished street for a portrait picture, whatever the screen is:
+   * the tall street, with everything in place. Returns the way back.
+   */
+  pose(shoot: Shoot): () => void {
+    const usual = this.street;
+    const mine = usual?.plan.name === "tall" ? usual : new Street(shoot.fibre, true, shoot.settings);
+    if (usual && mine !== usual) {
+      this.group.remove(usual.group);
+      this.group.add(mine.group);
+    }
+    const { eye, look, lens } = mine.plan.postcard;
+    toStory(eye, this.eye);
+    toStory(look, this.look);
+    aim(shoot.camera, shoot.size, this.eye, this.look, lens);
+    mine.uniforms.uCalm.value = 0;
+    this.dress(shoot, 1, mine);
+    this.group.updateMatrixWorld(true);
+    return () => {
+      if (!usual || mine === usual) return;
+      this.group.remove(mine.group);
+      this.group.add(usual.group);
+      mine.dispose();
+    };
   }
 
   dispose() {

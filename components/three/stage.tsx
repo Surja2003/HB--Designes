@@ -63,6 +63,7 @@ export default function Stage(props: StageProps) {
       touchDrawing: false,
       trail: [],
       settled: false,
+      excused: false,
       words: builtScenes.map(() => ({ quiet: new THREE.Vector4(2, 2, 3, 3), top: 0, rect: new THREE.Vector4(2, 2, 3, 3) })),
       headerBottom: 77,
       behindHeader: "dark",
@@ -179,9 +180,13 @@ function Picture({
   // The page's Save button asks the world for the finished street.
   useEffect(() => {
     if (!world) return;
-    setHoardingSaver(() => world.saveHoarding());
+    setHoardingSaver(() => {
+      // Making a picture takes a moment. That is no reason to lower the tier.
+      input.excused = true;
+      return world.saveHoarding().finally(() => (input.excused = true));
+    });
     return () => setHoardingSaver(null);
-  }, [world]);
+  }, [world, input]);
 
   useEffect(() => {
     const page = controls.current;
@@ -458,6 +463,10 @@ function Conductor({
 
       // Two seconds of slow frames, and we ask for less. Never for more.
       settling += passed;
+      if (input.excused) {
+        input.excused = false;
+        slow = struggling = settling = 0;
+      }
       if (settling > 1.5 && passed > 0 && passed < 0.5 && !debug) {
         const slowest = { high: 1 / 45, medium: 1 / 38, low: 1 / 27 }[tierNow.current];
         slow = passed > slowest * 1.08 ? slow + passed : Math.max(0, slow - passed * 2);

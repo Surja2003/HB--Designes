@@ -8,7 +8,7 @@ import { Board, buildFrame, lampCount, lampPlace } from "./hoarding";
 import { Mural } from "./mural";
 import { PaperKit } from "./paper-kit";
 import { groundPaper, paperShadow, printedPaper, skyPaper, streetUniforms } from "./paper-look";
-import { tallPlan, widePlan, type StreetPlan } from "./plans";
+import { tallPlan, vanStop, widePlan, type StreetPlan } from "./plans";
 import {
   balloon,
   buildBridge,
@@ -182,6 +182,7 @@ export class Street {
     const { detail } = settings;
     this.group.rotation.x = Math.PI / 2;
     this.uniforms.uFibre.value = fibre;
+    this.uniforms.uBoardHalf.value.set(plan.hoarding.width / 2, plan.hoarding.height / 2);
     this.uniforms.uBoard.value.set(plan.hoarding.at[0], plan.hoarding.at[1], plan.hoarding.at[2]);
 
     // The whole street, cut and glued into one piece.
@@ -194,7 +195,7 @@ export class Street {
     buildShelter(kit, ...plan.shelter, 0.3);
     plan.lamps.forEach(([x, z, arm], i) => buildLamp(kit, x, z, arm, 0.36 + i * 0.05));
     if (many) plan.clouds.forEach(([x, y, z, size], i) => buildCloud(kit, x, y, z, size, 0.34 + i * 0.08));
-    buildWires(kit, plan.rails, 14, plan.cross[0] + 0.5, plan.pavement - 1.6, 0.4);
+    if (!tall) buildWires(kit, plan.rails, 14, plan.cross[0] + 0.5, plan.pavement - 1.6, 0.4);
     buildBridge(kit, plan.bridge[0], plan.bridge[1], plan.bridge[2], "#8F8A86", 0.5);
     buildSkyline(kit, -30, -46, 42, 4.6, 6.6, "#B9A48C", 0.46, 77);
     buildSkyline(kit, -24, -36, plan.name === "tall" ? 34 : 38, 3.4, 5.2, "#A58F7C", 0.4, 91);
@@ -238,11 +239,14 @@ export class Street {
       mesh.rotation.y = turn;
       this.movers.push({ mesh, x, z, turn, shadow });
     };
-    drive(tram(detail), [[0, rails], [1, rails]], [[0, -40], [0.16, -13], [0.4, -4.5], [0.62, 1.6], [1, 4]], 0, [2.7, 9.8]);
+    // On a phone the tram has passed us before the words arrive on the road.
+    const tall_ = plan.name === "tall";
+    drive(tram(detail), [[0, rails], [1, rails]], tall_ ? [[0, -40], [0.16, -12], [0.36, 0], [0.56, 26], [1, 30]] : [[0, -40], [0.16, -13], [0.4, -4.5], [0.62, 3], [1, 6]], 0, [2.7, 9.8]);
     const keep = road - 1.15;
-    drive(taxi(), [[0, keep], [0.24, keep], [1, keep - 0.1]], [[0, 11], [0.12, 8.6], [0.42, -3.4], [0.62, plan.name === "tall" ? -5.4 : -5.8], [1, plan.name === "tall" ? -5.4 : -5.8]], Math.PI, [2.2, 4.8]);
-    drive(van(), [[0, -44], [0.2, -24], [0.46, plan.name === "tall" ? 26 : 1.5], [0.78, plan.name === "tall" ? 34 : 13], [1, plan.name === "tall" ? 40 : 15]], [[0, middle - 1.3], [1, middle - 1.3]], Math.PI / 2, [2.3, 5.8]);
-    drive(scooter(), [[0, 30], [0.18, 10], [0.4, -5.5], [0.62, -17], [1, -21]], [[0, middle + 1.4], [1, middle + 1.4]], -Math.PI / 2, [0.9, 2.1]);
+    drive(taxi(), [[0, keep], [0.24, keep], [1, keep - 0.1]], [[0, 11], [0.12, 8.6], [0.42, tall_ ? 4 : -3.4], [0.62, tall_ ? 4 : -5.8], [1, tall_ ? 4 : -5.8]], Math.PI, [2.2, 4.8]);
+    const stop = tall_ ? vanStop.tall : vanStop.wide;
+    drive(van(), [[0, -44], [0.2, -30], [0.6, stop - 6], [0.86, stop], [1.14, stop]], [[0, middle - 0.6], [1, middle - 0.6]], Math.PI / 2, [2.3, 5.8]);
+    drive(scooter(), [[0, 30], [0.18, 10], [0.4, -9], [0.56, -30], [1, -34]], [[0, middle + 1.4], [1, middle + 1.4]], -Math.PI / 2, [0.9, 2.1]);
     if (many) {
       drive(taxi(), [[0, 44], [0.3, 30], [0.62, plan.name === "tall" ? -20 : -8.5], [1, plan.name === "tall" ? -26 : -11.2]], [[0, middle + 1.5], [1, middle + 1.5]], -Math.PI / 2, [2.2, 4.8]);
     }

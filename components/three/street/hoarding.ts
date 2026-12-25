@@ -38,7 +38,7 @@ export function buildFrame(kit: PaperKit, plan: HoardingPlan, detail: number) {
     kit.box(0, side > 0 ? h / 2 - 0.07 : -h / 2, 0.06, w, 0.07, 0.1, "#E12129");
   }
   // Its back, and the lattice that holds it up.
-  kit.box(0, -h / 2, -0.4, w, h, 0.12, "#8B8478");
+  kit.box(0, -h / 2, -0.4, w, h, 0.12, "#EFE7D8", { edge: "#8B8478" });
   const foot = roof - at[1];
   const legs = Math.max(3, Math.round(w / 3.4));
   for (let i = 0; i < legs; i++) {

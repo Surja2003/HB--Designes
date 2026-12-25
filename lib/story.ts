@@ -33,16 +33,29 @@ export const builtTo = sceneRanges.end[1];
 /** From here on the story is at its end, so the bottom bar may come back. */
 export const storyEnding = sceneRanges.end[0] + 0.04;
 
+/**
+ * When each set takes over. A set may start a little late, because the one
+ * before it ends by turning into it.
+ */
+export const setStarts: Record<Exclude<StoryScene, "mark" | "line">, number> = {
+  print: 0.24,
+  outdoor: 0.38,
+  media: 0.562,
+  events: 0.66,
+  screen: 0.78,
+  end: 0.9,
+};
+
 /** When each scene's words are on the screen. */
 const wordsOn: Record<StoryScene, readonly [from: number, to: number]> = {
   mark: [-1, 0.13],
-  line: [0.166, 0.247],
-  print: [0.276, 0.376],
-  outdoor: [0.482, 2],
-  media: [0.565, 0.655],
-  events: [0.69, 0.775],
-  screen: [0.81, 0.895],
-  end: [0.94, 2],
+  line: [0.166, 0.238],
+  print: [0.282, 0.368],
+  outdoor: [0.476, 0.546],
+  media: [0.588, 0.648],
+  events: [0.69, 0.768],
+  screen: [0.832, 0.892],
+  end: [0.925, 2],
 };
 
 /**

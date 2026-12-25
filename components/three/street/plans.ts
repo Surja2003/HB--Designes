@@ -24,7 +24,7 @@ export type StreetPlan = {
   /** Where the three people stop, and how far each has walked to get there. */
   people: readonly (readonly [x: number, z: number, from: number])[];
   shot: Shot;
-  /** The saved picture, 4 by 5. */
+  /** Where the saved picture, 4 by 5, is taken from. The tall street's is used. */
   postcard: { eye: readonly [number, number, number]; look: readonly [number, number, number]; lens: number };
 };
 
@@ -45,13 +45,16 @@ const maroon = "#7A2B25";
 const teal = "#3F7F7B";
 const pale = "#F3EAD6";
 
+/** Where the van parks at the end, beside the crossing. Scene 5 grows from it. */
+export const vanStop = { wide: -1.2, tall: -0.2 } as const;
+
 /**
  * Wide screens. The hoarding stands to the right, and the roofs on the left stay
  * low, so there is open evening sky for the words.
  */
 export const widePlan: StreetPlan = {
   name: "wide",
-  hoarding: { at: [6.2, 10.3, -17.4], width: 14.4, height: 7.7, roof: 4.95 },
+  hoarding: { at: [6.2, 10.1, -17.4], width: 13.6, height: 7.3, roof: 4.95 },
   road: 3.7,
   pavement: 6.1,
   rails: -1.6,
@@ -77,21 +80,21 @@ export const widePlan: StreetPlan = {
   trees: [[-5.3, -8.0, 3.4], [5.2, -8.1, 3.1], [-15.6, -15.2, 3.6], [11.9, -15.1, 3]],
   shelter: [4.7, -1.5, right],
   lamps: [[-4.2, 4.6, 1.4], [4.2, -4.6, -1.4], [-4.2, -8.4, 1.4], [13.2, -14.9, -1.2]],
-  clouds: [[17, 20, -34, 1.9], [26, 14.5, -30, 1.5], [-1.5, 22.5, -38, 1.7]],
-  balloon: [-5.2, 11.2, -21.5, 0.72],
+  clouds: [[23, 12.5, -40, 1.5]],
+  balloon: [-3.6, 7.6, -22, 0.56],
   anchor: [-4.6, 5.9, -18.6],
-  bridge: [-23, -52, 1.12],
+  bridge: [-24, -58, 0.86],
   people: [[2.1, -8.4, 3.2], [3.6, -8.9, -2.6], [0.5, -8.7, -3.8]],
   shot: {
-    x: [[0, 1.3], [0.3, 1.1], [0.62, -1.7], [1, -2]],
-    y: [[0, 1.5], [0.28, 1.75], [0.62, 8.5], [1, 8.7]],
-    z: [[0, 14.6], [0.3, 11.6], [0.62, 9.4], [1, 8.9]],
-    lookX: [[0, 0.1], [0.3, 0.5], [0.62, -0.7], [1, -0.7]],
-    lookY: [[0, 3.1], [0.28, 3.7], [0.62, 7.7], [1, 7.8]],
-    lookZ: [[0, -17], [1, -17]],
-    lens: [[0, 47], [0.3, 45], [0.62, 37.5], [1, 36.5]],
+    x: [[0, 1.3], [0.3, 1.1], [0.6, -1.7], [1, -2], [1.14, vanStop.wide]],
+    y: [[0, 1.5], [0.28, 1.75], [0.6, 8.9], [1.0, 9.1], [1.14, 1.98]],
+    z: [[0, 14.6], [0.3, 11.6], [0.6, 9.8], [1, 9.3], [1.14, -8.2]],
+    lookX: [[0, 0.1], [0.3, 0.5], [0.6, -0.9], [1, -0.9], [1.12, vanStop.wide], [1.14, vanStop.wide]],
+    lookY: [[0, 3.1], [0.28, 3.7], [0.6, 8.2], [1, 8.3], [1.12, 1.98], [1.14, 1.98]],
+    lookZ: [[0, -17], [1, -17], [1.12, -12.5], [1.14, -12.5]],
+    lens: [[0, 47], [0.3, 45], [0.6, 40], [1, 39], [1.14, 30]],
   },
-  postcard: { eye: [6.0, 7.2, 12.4], look: [6.1, 8.3, -17], lens: 39 },
+  postcard: { eye: [3.4, 8.9, 7.4], look: [5.7, 7.2, -17], lens: 43 },
 };
 
 /**
@@ -100,15 +103,15 @@ export const widePlan: StreetPlan = {
  */
 export const tallPlan: StreetPlan = {
   name: "tall",
-  hoarding: { at: [0, 11.4, -17.4], width: 8.7, height: 8.5, roof: 4.95 },
+  hoarding: { at: [0, 7.35, -17], width: 9.4, height: 6.8, roof: 2.7 },
   road: 3.4,
   pavement: 5.0,
   rails: -1.5,
   cross: [-8.6, -13.6],
   houses: [
-    { at: [0, -15.2], turn: 0, wide: 8.6, deep: 6, floors: 2, bays: 5, wall: cream, trim: pale, shutter: bottle, top: "rail", ground: "shops", awning: ["#E12129", "#F7F3E9"], start: 0.16 },
-    { at: [8, -15.4], turn: 0, wide: 6.4, deep: 6, floors: 4, bays: 3, wall: clay, trim: pale, shutter: blue, top: "curve", ground: "arches", balcony: [2], tank: true, start: 0.3 },
-    { at: [-8, -15.4], turn: 0, wide: 6.6, deep: 6, floors: 3, bays: 3, wall: rose, trim: pale, shutter: bottle, top: "gable", ground: "shops", awning: ["#EFC82A", "#F7F3E9"], start: 0.24 },
+    { at: [0, -15.2], turn: 0, wide: 8.6, deep: 6, floors: 1, bays: 5, wall: cream, trim: pale, shutter: bottle, top: "rail", ground: "shops", awning: ["#E12129", "#F7F3E9"], start: 0.16 },
+    { at: [8, -15.4], turn: 0, wide: 6.4, deep: 6, floors: 3, bays: 3, wall: clay, trim: pale, shutter: blue, top: "curve", ground: "arches", balcony: [2], tank: true, start: 0.3 },
+    { at: [-8, -15.4], turn: 0, wide: 6.6, deep: 6, floors: 2, bays: 3, wall: rose, trim: pale, shutter: bottle, top: "gable", ground: "shops", awning: ["#EFC82A", "#F7F3E9"], start: 0.24 },
     { at: [-5.2, -5], turn: left, wide: 6, deep: 5, floors: 2, bays: 3, wall: sky, trim: pale, shutter: maroon, top: "rail", ground: "shops", awning: ["#E12129", "#F7F3E9"], sign: "umbrella", tank: true, start: 0.08 },
     { at: [-5.2, 1.6], turn: left, wide: 6.4, deep: 5, floors: 3, bays: 3, wall: brick, trim: pale, shutter: bottle, top: "gable", ground: "arches", balcony: [1], start: 0.02 },
     { at: [-5.2, 8.6], turn: left, wide: 6.8, deep: 5, floors: 3, bays: 3, wall: cream, trim: pale, shutter: teal, top: "steps", ground: "shops", awning: ["#EFC82A", "#F7F3E9"], sign: "pot", start: 0 },
@@ -116,22 +119,22 @@ export const tallPlan: StreetPlan = {
     { at: [5.2, 1.9], turn: right, wide: 6.4, deep: 5, floors: 3, bays: 3, wall: mint, trim: pale, shutter: bottle, top: "rail", ground: "shops", awning: ["#E12129", "#F7F3E9"], balcony: [1, 2], start: 0.04 },
     { at: [5.2, 8.8], turn: right, wide: 6.6, deep: 5, floors: 3, bays: 3, wall: rose, trim: pale, shutter: blue, top: "gable", ground: "arches", balcony: [2], sign: "pencil", start: 0 },
   ],
-  trees: [[-4.4, -8.0, 3], [4.4, -7.9, 2.8]],
+  trees: [[-5.6, -14.4, 2.9], [5.7, -14.4, 2.7]],
   shelter: [4.0, -1.6, right],
-  lamps: [[-3.8, 3.8, 1.2], [3.8, -8.1, -1.2]],
-  clouds: [[-7, 24, -34, 1.2], [8.5, 21.5, -32, 1]],
-  balloon: [-6.4, 13.2, -21, 0.5],
-  anchor: [-7.4, 8.4, -18.4],
+  lamps: [[-3.8, 3.8, 1.2]],
+  clouds: [[8.5, 23.5, -44, 1.1]],
+  balloon: [-6.3, 8.4, -24, 0.42],
+  anchor: [-7.4, 5.4, -18.4],
   bridge: [0, -56, 0.8],
-  people: [[0.7, -7.6, 2.6], [1.9, -8.0, -2.2], [-0.5, -7.9, -3]],
+  people: [[2.7, -9.3, 2.6], [3.7, -9.7, -2.2], [-3.4, -9.5, -3]],
   shot: {
-    x: [[0, 0.9], [0.3, 0.7], [0.62, 0], [1, 0]],
-    y: [[0, 1.5], [0.28, 1.8], [0.62, 8.6], [1, 8.8]],
-    z: [[0, 13.4], [0.3, 10.8], [0.62, 10.8], [1, 10.4]],
-    lookX: [[0, -0.1], [0.3, 0.1], [0.62, 0], [1, 0]],
-    lookY: [[0, 4.6], [0.28, 5.4], [0.62, 6.2], [1, 6.3]],
-    lookZ: [[0, -17], [1, -17]],
-    lens: [[0, 58], [0.3, 56], [0.62, 45], [1, 44]],
+    x: [[0, 0.9], [0.3, 0.7], [0.6, 0], [1, 0], [1.14, vanStop.tall]],
+    y: [[0, 1.5], [0.28, 1.8], [0.6, 9.4], [1, 9.6], [1.14, 1.98]],
+    z: [[0, 13.4], [0.3, 10.8], [0.6, 10.9], [1, 10.5], [1.14, -7.2]],
+    lookX: [[0, -0.1], [0.3, 0.1], [0.6, 0], [1, 0], [1.12, vanStop.tall], [1.14, vanStop.tall]],
+    lookY: [[0, 4.4], [0.28, 4.6], [0.6, 2.7], [1, 2.7], [1.12, 1.98], [1.14, 1.98]],
+    lookZ: [[0, -17], [1, -17], [1.12, -11.9], [1.14, -11.9]],
+    lens: [[0, 58], [0.3, 56], [0.6, 51], [1, 50], [1.14, 30]],
   },
-  postcard: { eye: [0, 7.4, 9.4], look: [0, 8.4, -17], lens: 41 },
+  postcard: { eye: [0.5, 7.9, 9.6], look: [0.1, 4.4, -17], lens: 37 },
 };

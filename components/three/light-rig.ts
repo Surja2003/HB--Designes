@@ -23,8 +23,12 @@ export class StudioLight {
     const away = radius * 3.4;
     key.target.position.copy(target);
     key.position.copy(target).addScaledVector(way, away / way.length());
-    key.angle = Math.atan(radius / away);
-    key.penumbra = 0.15;
+    // The light itself reaches far past the set, so its edge is never seen. Only
+    // the shadow map is kept to the circle, where it can stay sharp.
+    const close = Math.atan(radius / away);
+    key.angle = Math.min(1.45, close * 4.5);
+    key.penumbra = 0.3;
+    key.shadow.focus = close / key.angle;
     key.intensity = power;
     key.color.copy(colour);
     key.shadow.intensity = this.shadows ? shade : 0;

@@ -19,6 +19,8 @@ export function streetUniforms() {
     uHazeAmount: { value: 0 },
     /** The lit board, which lights the street in turn. */
     uBoard: { value: new THREE.Vector3() },
+    /** Half its width and height. Its own frame stands in the lamps' light. */
+    uBoardHalf: { value: new THREE.Vector2(1, 1) },
     uSpill: { value: 0 },
     uSpillColour: { value: new THREE.Color("#FFE0AE") },
     uFibre: { value: null as THREE.Texture | null },
@@ -62,6 +64,7 @@ const standPoint = /* glsl */ `
 export const streetLightGlsl = /* glsl */ `
   uniform float uPage, uLit, uHazeAmount, uSpill;
   uniform vec3 uSky, uBounce, uHaze, uBoard, uSpillColour;
+  uniform vec2 uBoardHalf;
   uniform sampler2D uFibre;
   vec3 roomLight(vec3 at, vec3 face) {
     vec3 soft = mix(uBounce, uSky, face.y * 0.5 + 0.5);
@@ -73,7 +76,9 @@ export const streetLightGlsl = /* glsl */ `
     float turned = clamp(dot(face, way) * 0.75 + 0.25, 0.0, 1.0);
     // The board shines forwards, towards the street, and not behind itself.
     float ahead = smoothstep(-0.1, 0.35, -way.z);
-    return soft + uSpillColour * uSpill * turned * ahead * 60.0 / (24.0 + far * far);
+    vec3 off = abs(at - uBoard) - vec3(uBoardHalf, 0.0);
+    float frame = (1.0 - smoothstep(0.3, 1.6, max(max(off.x, off.y), off.z))) * max(face.z, 0.3 * face.y);
+    return soft + uSpillColour * uSpill * (turned * ahead * 60.0 / (24.0 + far * far) + 0.42 * frame);
   }
   vec3 throughAir(vec3 colour, float away) {
     return mix(colour, uHaze, uHazeAmount * (1.0 - exp(-max(away - 14.0, 0.0) * 0.021)));
@@ -150,7 +155,7 @@ export function printedPaper(uniforms: StreetUniforms) {
           float own_ = fract(vExtra.z * 37.0);
           vec3 lamp_ = mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.72, 0.36), own_);
           float pool_ = 0.62 + 0.5 * smoothstep(0.0, 1.0, vExtra.y) - 0.25 * abs(vExtra.x - 0.5);
-          totalEmissiveRadiance += lamp_ * pool_ * on_ * vExtra.w;
+          totalEmissiveRadiance += lamp_ * pool_ * on_ * vExtra.w * 1.3;
         }`,
       )
       .replace(
@@ -260,7 +265,7 @@ export function groundPaper(uniforms: StreetUniforms, plan: GroundPlan) {
         "#include <opaque_fragment>",
         /* glsl */ `outgoingLight = throughAir(outgoingLight, length(vViewPosition));
         // The print spreads out from under our feet across the bare page.
-        float reach_ = (1.0 - uPage) * 78.0;
+        float reach_ = (1.0 - uPage) * 78.0 + smoothstep(0.35, 0.0, uPage) * 260.0;
         float gone_ = length(vAt.xz - vec2(0.0, 12.0)) + (fibre_.b - 0.5) * 5.0;
         float bare_ = max(smoothstep(reach_ - 9.0, reach_, gone_), step(0.999, uPage));
         outgoingLight = mix(outgoingLight, beforeShoulder(${pagePaper}), bare_);

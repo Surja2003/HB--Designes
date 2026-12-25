@@ -1,12 +1,11 @@
 import * as THREE from "three";
 import type { Tier, TierSettings } from "@/lib/story";
-import { sceneRanges, tierSettings, wordsSeen } from "@/lib/story";
+import { sceneRanges, setStarts, tierSettings, wordsSeen } from "@/lib/story";
 import { CastShadow, castPoints } from "./cast-shadow";
 import { Pencil, pencilHalfWidth, pencilLength, spinePoint } from "./pencil";
 import { focus as lens } from "./focus";
 import { LinePath, potCentre, ringRadius, type LineState } from "./line-path";
-import { StudioLight, aim } from "./light-rig";
-import { toStory } from "./street/street";
+import { StudioLight } from "./light-rig";
 import { logo } from "@/content/logo";
 import type { Scenery, Shoot, Tone } from "./scenery";
 import { EndSet } from "./end-set";
@@ -69,6 +68,8 @@ export type Input = {
   headerBottom: number;
   /** Skip the springs and go straight to the resting place. For stills. */
   settled: boolean;
+  /** The next slow frame has a good reason, and must not count. */
+  excused: boolean;
 };
 
 type Frame = { distance: number; right: number; above: number };
@@ -483,7 +484,7 @@ export class World {
   /** Which set the story is on. None means the desk. */
   private setAt(progress: number): Scenery | null {
     let found: Scenery | null = null;
-    for (const set of this.sets) if (progress > sceneRanges[set.scene][0]) found = set;
+    for (const set of this.sets) if (progress > setStarts[set.scene as keyof typeof setStarts]) found = set;
     return found;
   }
 
@@ -517,8 +518,9 @@ export class World {
     for (const each of this.sets) each.group.visible = each === set;
     if (set) {
       const [from, to] = sceneRanges[set.scene];
+      const share = (input.progress - from) / (to - from);
       input.trail.length = 0;
-      input.behindHeader = set.update(this.shoot(input), clamp((input.progress - from) / (to - from), 0, 1));
+      input.behindHeader = set.update(this.shoot(input), share);
       this.away = true;
       return;
     }
@@ -752,6 +754,7 @@ export class World {
       camera.far = 40;
       camera.updateProjectionMatrix();
     }
+    key.shadow.focus = 1;
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
     key.shadow.intensity = this.shadows ? 1 - day : 0;
@@ -846,63 +849,57 @@ export class World {
     const input = this.lastInput;
     if (!street || !input) return null;
     const { renderer, scene } = this;
-    const shown = [this.desk, ...this.sets.map((set) => set.group), this.pencil.group].map((thing) => thing.visible);
-    const [, holds] = sceneRanges.outdoor;
     // The street as it is at the end of its scene: painted, and the lamps on.
-    this.timeline.time(holds - 0.0005);
+    this.timeline.time(sceneRanges.outdoor[1]);
     this.desk.visible = false;
     for (const set of this.sets) set.group.visible = set === street;
-    street.update(this.shoot(input), 1);
-    const card = street.postcard;
-    let shot: string | null = null;
-    if (card) {
-      const camera = new THREE.PerspectiveCamera(card.lens, width / height, 1, 260);
-      const eye = toStory(card.eye, new THREE.Vector3());
-      const look = toStory(card.look, new THREE.Vector3());
-      aim(camera, { width, height }, eye, look, card.lens);
-      const before = renderer.getSize(new THREE.Vector2());
-      const ratio = renderer.getPixelRatio();
+    const camera = new THREE.PerspectiveCamera(40, width / height, 1, 260);
+    const before = renderer.getSize(new THREE.Vector2());
+    const ratio = renderer.getPixelRatio();
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    const putBack = street.pose({ ...this.shoot(input), camera, size: { width, height } });
+    try {
       renderer.setPixelRatio(1);
       renderer.setSize(width, height, false);
+      renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       // Read straight away, before the browser shows or clears the canvas.
-      shot = renderer.domElement.toDataURL("image/png");
+      const gl = renderer.getContext();
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(pixels.buffer));
+    } finally {
+      putBack();
       renderer.setPixelRatio(ratio);
       renderer.setSize(before.x, before.y, false);
+      this.update(input, 0);
     }
-    this.desk.visible = shown[0] ?? true;
-    this.sets.forEach((set, i) => (set.group.visible = shown[i + 1] ?? false));
-    this.pencil.group.visible = shown.at(-1) ?? true;
-    this.timeline.time(input.progress);
-    this.update(input, 0);
-    if (!shot) return null;
 
-    const picture = new Image();
-    picture.src = shot;
-    await picture.decode();
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(picture, 0, 0, width, height);
-    // The logo, small, on a white card in the bottom right corner.
-    const across = width * 0.13;
+    // The graphics chip counts rows from the bottom.
+    const upright = ctx.createImageData(width, height);
+    const row = width * 4;
+    for (let y = 0; y < height; y++) {
+      upright.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+    }
+    for (let i = 3; i < upright.data.length; i += 4) upright.data[i] = 255;
+    ctx.putImageData(upright, 0, 0);
+    // The logo, small and white, on the dark road in the corner.
+    const shade = ctx.createLinearGradient(0, height * 0.8, 0, height);
+    shade.addColorStop(0, "rgba(24,26,32,0)");
+    shade.addColorStop(1, "rgba(24,26,32,0.86)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, height * 0.8, width, height * 0.2);
+    const across = width * 0.12;
     const scale = across / logo.viewBox.width;
-    const tall = logo.viewBox.height * scale;
-    const pad = across * 0.18;
-    const x = width - across - pad * 2.6;
-    const y = height - tall - pad * 2.6;
-    ctx.fillStyle = "rgba(250,250,247,0.94)";
-    ctx.fillRect(x - pad, y - pad, across + pad * 2, tall + pad * 2);
-    ctx.save();
-    ctx.translate(x, y);
+    const pad = width * 0.05;
+    ctx.translate(width - across - pad, height - logo.viewBox.height * scale - pad);
     ctx.scale(scale, scale);
-    ctx.fillStyle = logo.colours.mark;
+    ctx.fillStyle = logo.colours.reversed;
     ctx.fill(new Path2D(logo.mark), "evenodd");
-    ctx.fillStyle = logo.colours.word;
-    ctx.fill(new Path2D(logo.word));
-    ctx.restore();
+    ctx.fill(new Path2D(logo.word), "evenodd");
     return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   }
 
